@@ -6,8 +6,8 @@ const pct = (v, d = 2) => v == null ? '—' : (v * 100).toFixed(d) + '%';
 const num = (v, d = 0) => v == null ? '—' : Number(v).toLocaleString('en-US', {maximumFractionDigits: d, minimumFractionDigits: d});
 const mny = v => v == null ? '—' : (Math.abs(v) >= 1e6 ? (v / 1e6).toFixed(2) + 'M' : num(v));
 const f4 = v => v == null ? '—' : Number(v).toFixed(4);
-const C = {ac: '#7c5cff', ac2: '#22d3ee', ok: '#34d399', warn: '#fbbf24', bad: '#f87171', tx2: '#9aa6c2', grid: 'rgba(255,255,255,.06)'};
-const PAL = ['#7c5cff', '#22d3ee', '#fbbf24', '#34d399', '#f472b6', '#a3e635', '#fb923c', '#60a5fa', '#e879f9', '#2dd4bf', '#facc15', '#f87171'];
+const C = {ac: '#5b5bf6', ac2: '#0ea5e9', ok: '#10b981', warn: '#f59e0b', bad: '#ef4444', pink: '#ec4899', tx2: '#5b6478', grid: '#eef1f6'};
+const PAL = ['#5b5bf6', '#0ea5e9', '#f59e0b', '#10b981', '#ec4899', '#8b5cf6', '#f97316', '#14b8a6', '#e11d48', '#84cc16', '#6366f1', '#06b6d4'];
 const METHOD = {option1: 'Option1', option2: 'Option2'};
 const charts = {};
 const S = {funds: [], method: 'option1', last: null, cfg: null, cmp: null};
@@ -16,9 +16,9 @@ const api = (url, opt) => window.staticApi(url, opt);
 function toast(m, ms = 3500) { const t = $('#toast'); t.innerHTML = m; t.style.display = 'block'; clearTimeout(t._h); t._h = setTimeout(() => t.style.display = 'none', ms); }
 function chart(id) { if (!charts[id]) charts[id] = echarts.init(document.getElementById(id), null, {renderer: 'canvas'}); return charts[id]; }
 window.addEventListener('resize', () => Object.values(charts).forEach(c => c.resize()));
-const axis = {axisLine: {lineStyle: {color: 'rgba(255,255,255,.15)'}}, axisLabel: {color: C.tx2}, splitLine: {lineStyle: {color: C.grid}}};
+const axis = {axisLine: {lineStyle: {color: '#d5dae6'}}, axisLabel: {color: C.tx2}, splitLine: {lineStyle: {color: C.grid}}};
 const base = {backgroundColor: 'transparent', textStyle: {color: C.tx2, fontFamily: 'Inter,PingFang SC'}, grid: {left: 60, right: 24, top: 36, bottom: 36},
-  tooltip: {trigger: 'axis', backgroundColor: '#1b2440', borderColor: 'rgba(255,255,255,.1)', textStyle: {color: '#e7ecf7'}}, legend: {textStyle: {color: C.tx2}, top: 0}};
+  tooltip: {trigger: 'axis', backgroundColor: '#ffffff', borderColor: '#e6e9f2', textStyle: {color: '#1d2433'}, extraCssText: 'box-shadow:0 8px 24px rgba(20,30,60,.12);border-radius:10px'}, legend: {textStyle: {color: C.tx2}, top: 0}};
 async function busy(btn, fn) { const t = btn.innerHTML; btn.innerHTML = '<span class="spin"></span>'; btn.disabled = true;
   try { return await fn(); } catch (e) { toast(esc(e.message)); } finally { btn.innerHTML = t; btn.disabled = false; } }
 
@@ -66,21 +66,21 @@ async function loadDash() {
   chart('c-rate').setOption({...base, xAxis: {type: 'category', data: xs, ...axis}, yAxis: {type: 'value', ...axis, axisLabel: {color: C.tx2, formatter: v => (v * 100) + '%'}},
     tooltip: {...base.tooltip, valueFormatter: v => pct(v)},
     series: [{name: '综合折扣率', type: 'line', smooth: true, symbolSize: 9, data: ps.map(p => p.discount_rate).reverse(), lineStyle: {width: 3, color: C.ac},
-      itemStyle: {color: C.ac}, areaStyle: {color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [{offset: 0, color: 'rgba(124,92,255,.45)'}, {offset: 1, color: 'rgba(124,92,255,0)'}])},
-      label: {show: true, color: '#e7ecf7', formatter: p => pct(p.value, 1)}},
-      {name: '剩余比例', type: 'bar', barWidth: 18, data: ps.map(p => p.remaining_ratio).reverse(), itemStyle: {color: 'rgba(34,211,238,.35)', borderRadius: [6, 6, 0, 0]}}]}, true);
+      itemStyle: {color: C.ac}, areaStyle: {color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [{offset: 0, color: 'rgba(91,91,246,.28)'}, {offset: 1, color: 'rgba(91,91,246,0)'}])},
+      label: {show: true, color: '#3730a3', fontWeight: 600, formatter: p => pct(p.value, 1)}},
+      {name: '剩余比例', type: 'bar', barWidth: 18, data: ps.map(p => p.remaining_ratio).reverse(), itemStyle: {color: 'rgba(14,165,233,.35)', borderRadius: [6, 6, 0, 0]}}]}, true);
   chart('c-carry').setOption({...base, xAxis: {type: 'category', data: xs, ...axis}, yAxis: {type: 'value', ...axis, axisLabel: {color: C.tx2, formatter: v => (v / 1e6) + 'M'}},
     tooltip: {...base.tooltip, valueFormatter: v => mny(v)},
-    series: [{name: 'ITD（折前）', type: 'bar', data: ps.map(p => p.carry.itd_carry).reverse(), itemStyle: {color: 'rgba(255,255,255,.18)', borderRadius: [6, 6, 0, 0]}},
+    series: [{name: 'ITD（折前）', type: 'bar', data: ps.map(p => p.carry.itd_carry).reverse(), itemStyle: {color: '#cbd5e1', borderRadius: [6, 6, 0, 0]}},
       {name: 'ITD（折后）', type: 'bar', data: ps.map(p => p.carry.itd_after).reverse(), itemStyle: {color: C.ac2, borderRadius: [6, 6, 0, 0]}},
-      {name: 'YTD（折后）', type: 'line', data: ps.map(p => p.carry.ytd_after).reverse(), itemStyle: {color: C.warn}, lineStyle: {width: 2}}]}, true);
+      {name: 'YTD（折后）', type: 'line', data: ps.map(p => p.carry.ytd_after).reverse(), itemStyle: {color: C.warn}, lineStyle: {width: 3}}]}, true);
   const hs = lt.holdings.filter(h => h.fmv > 0).sort((a, b) => b.fmv - a.fmv);
   chart('c-contrib').setOption({...base, grid: {left: 60, right: 60, top: 36, bottom: 70},
     xAxis: {type: 'category', data: hs.map(h => h.code === 'US' ? (h.company || '').split(' ')[0] : h.code), ...axis, axisLabel: {color: C.tx2, rotate: 35}},
     yAxis: [{type: 'value', ...axis, axisLabel: {color: C.tx2, formatter: v => (v / 1e6) + 'M'}}, {type: 'value', max: 1, ...axis, splitLine: {show: false}, axisLabel: {color: C.tx2, formatter: v => v * 100 + '%'}}],
-    series: [{name: '估值', type: 'bar', data: hs.map(h => h.fmv), itemStyle: {color: 'rgba(124,92,255,.55)', borderRadius: [6, 6, 0, 0]}},
+    series: [{name: '估值', type: 'bar', data: hs.map(h => h.fmv), itemStyle: {color: 'rgba(91,91,246,.25)', borderRadius: [6, 6, 0, 0]}},
       {name: '折扣额', type: 'bar', barGap: '-100%', data: hs.map(h => h.decrease), itemStyle: {color: C.ac, borderRadius: [6, 6, 0, 0]}},
-      {name: '折扣率', type: 'scatter', yAxisIndex: 1, symbolSize: 12, data: hs.map(h => h.discount), itemStyle: {color: C.ac2}}]}, true);
+      {name: '折扣率', type: 'scatter', yAxisIndex: 1, symbolSize: 12, data: hs.map(h => h.discount), itemStyle: {color: C.pink, borderColor: '#fff', borderWidth: 2}}]}, true);
 }
 
 // ---------------- 产品配置 ----------------
@@ -226,7 +226,7 @@ async function detail(code, report, maturity) {
   setTimeout(() => {
     chart('c-dw').setOption({...base, xAxis: {type: 'category', data: d.window.map(x => x[0]), ...axis}, yAxis: {type: 'value', scale: true, ...axis},
       series: [{type: 'line', showSymbol: false, data: d.window.map(x => x[1]), lineStyle: {color: C.ac2, width: 2},
-        areaStyle: {color: 'rgba(34,211,238,.12)'}, markLine: {symbol: 'none', data: [{yAxis: r.low, name: '最低'}, {yAxis: r.close, name: '报表日'}], lineStyle: {color: C.warn}}}]});
+        areaStyle: {color: 'rgba(14,165,233,.12)'}, markLine: {symbol: 'none', data: [{yAxis: r.low, name: '最低'}, {yAxis: r.close, name: '报表日'}], lineStyle: {color: C.warn}}}]});
     const rs = d.returns.map(x => x[4]); const mn = Math.min(...rs), mx = Math.max(...rs), k = 30, w = (mx - mn) / k || 1;
     const bins = Array(k).fill(0); rs.forEach(v => bins[Math.min(k - 1, Math.floor((v - mn) / w))]++);
     chart('c-dr').setOption({...base, xAxis: {type: 'category', data: bins.map((_, i) => (mn + w * (i + .5)).toFixed(2)), ...axis}, yAxis: {type: 'value', ...axis},
@@ -236,7 +236,7 @@ async function detail(code, report, maturity) {
 
 // ---------------- 方法对比 ----------------
 // 颜色区分方法（Option1 紫 / Option2 青），深浅与线型区分延期年数；改任何参数自动重算
-const MCOL = {option1: ['#7c5cff', '#b8a6ff', '#5b3fd6', '#ddd3ff', '#4c1d95'], option2: ['#22d3ee', '#93ecfa', '#0891b2', '#cffafe', '#155e75']};
+const MCOL = {option1: ['#5b5bf6', '#8b5cf6', '#3730a3', '#a5b4fc', '#c026d3'], option2: ['#0ea5e9', '#10b981', '#0369a1', '#7dd3fc', '#14b8a6']};
 const DASH = ['solid', 'dashed', 'dotted', [8, 4, 2, 4], [2, 2]];
 let cmpTimer;
 function cmpChanged() { clearTimeout(cmpTimer); cmpTimer = setTimeout(runCompare, 150); }
@@ -337,7 +337,7 @@ async function showPx(code) {
   chart('c-price').setOption({...base, grid: {left: 60, right: 24, top: 20, bottom: 70}, xAxis: {type: 'category', data: d.data.map(x => x[0]), ...axis}, yAxis: {type: 'value', scale: true, ...axis},
     dataZoom: [{type: 'inside', start: 80, end: 100}, {type: 'slider', start: 80, end: 100, height: 22, bottom: 16, borderColor: 'transparent', textStyle: {color: C.tx2}}],
     series: [{type: 'line', showSymbol: false, data: v, lineStyle: {color: C.ac2, width: 1.6},
-      areaStyle: {color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [{offset: 0, color: 'rgba(34,211,238,.35)'}, {offset: 1, color: 'rgba(34,211,238,0)'}])}}]}, true);
+      areaStyle: {color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [{offset: 0, color: 'rgba(14,165,233,.30)'}, {offset: 1, color: 'rgba(14,165,233,0)'}])}}]}, true);
 }
 async function loadJobs() {
   const js = await api('/api/fetch-jobs');
