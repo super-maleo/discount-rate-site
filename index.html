@@ -6,124 +6,160 @@
 </head><body>
 <div class="app">
   <aside class="side">
-    <div class="brand"><div class="logo"></div><div><b>折扣率模型平台</b><small>GP Carry Discount Engine</small></div></div>
+    <div class="brand"><div class="logo"></div><div><b>折扣率模型平台</b><small>VIVO Capital</small></div></div>
     <nav class="nav" id="nav">
       <button data-s="dash" class="on"><span class="ic">◎</span>总览</button>
-      <button data-s="calc"><span class="ic">∑</span>情景计算</button>
-      <button data-s="compare"><span class="ic">⇄</span>方案对比</button>
-      <button data-s="prices"><span class="ic">↗</span>收盘价库</button>
-      <button data-s="recalc"><span class="ic">✓</span>复算报告</button>
-      
-      <button data-s="method"><span class="ic">ƒ</span>计算口径</button>
-    </nav>
+            <button data-s="calc"><span class="ic">∑</span>情景计算</button>
+      <button data-s="compare"><span class="ic">⇄</span>方法对比</button>
+            <button data-s="prices"><span class="ic">↗</span>收盘价库</button>
+          </nav>
     <div class="foot"><span id="dbinfo">—</span><br><a href="#" id="logout">退出登录</a></div>
   </aside>
   <main class="main">
 
   <!-- 总览 -->
   <section class="sec on" id="s-dash">
-    <div class="top"><div><h1>基金折扣率总览</h1><div class="sub">按“最大回撤率”谨慎确认 GP Carried Interest · 数据来自收盘价库实时计算</div></div>
+    <div class="top"><h1>基金折扣率总览</h1>
       <div class="ctl">
-        <label class="f">基金<select id="d-fund"></select></label>
-        <label class="f">延期年数<select id="d-ext"><option>0.5</option><option>2</option><option>4</option><option>6</option></select></label>
-        <div class="seg" id="d-method"><button data-v="option1" class="on">Option1 平均收益率</button><button data-v="option2">Option2 最低收益率</button></div>
+        <label class="f">产品<select id="d-fund" class="fundsel"></select></label>
+        <label class="f">延期年数<select id="d-ext"><option>0.5</option><option>1</option><option>2</option><option>4</option><option>6</option></select></label>
+        <label class="f">方法<div class="seg" id="d-method"><button data-v="option1" class="on">Option1</button><button data-v="option2">Option2</button></div></label>
       </div></div>
-    <div class="grid g4" id="kpis"></div>
-    <div class="grid g2" style="margin-top:16px">
-      <div class="card"><h3>各报表日基金综合折扣率</h3><div id="c-rate" class="chart"></div></div>
-      <div class="card"><h3>Carried Interest：折前 vs 折后（ITD）</h3><div id="c-carry" class="chart"></div></div>
+    <div id="d-empty" class="card empty" hidden>暂无产品。<a href="#" data-go="config">新建产品</a></div>
+    <div id="d-body">
+      <div class="grid g4" id="kpis"></div>
+      <div class="grid g2" style="margin-top:16px">
+        <div class="card"><h3>综合折扣率</h3><div id="c-rate" class="chart"></div></div>
+        <div class="card"><h3>Carried Interest（ITD）</h3><div id="c-carry" class="chart"></div></div>
+      </div>
+      <div class="card" style="margin-top:16px"><h3>最新报表日 · 持仓估值与折扣</h3><div id="c-contrib" class="chart"></div></div>
     </div>
-    <div class="card" style="margin-top:16px"><h3>最新报表日 · 各标的估值与折扣率贡献</h3><div id="c-contrib" class="chart"></div></div>
+  </section>
+
+  <!-- 产品配置 -->
+  <section class="sec" id="s-config">
+    <div class="top"><h1>产品配置</h1><div class="ctl"><button class="btn" id="g-new">＋ 新建产品</button></div></div>
+    <div class="cfg">
+      <div class="card list"><h3>产品</h3><div id="g-list"></div></div>
+      <div>
+        <div class="card">
+          <div class="hd"><h3 id="g-title">新建产品</h3><div class="ctl"><button class="btn ghost danger" id="g-del" hidden>删除产品</button><button class="btn" id="g-save">保存产品</button></div></div>
+          <div class="form">
+            <label class="f">产品代码<input type="text" id="g-code" maxlength="32"></label>
+            <label class="f w2">产品名称<input type="text" id="g-name"></label>
+            <label class="f">初始到期日<input type="date" id="g-term"></label>
+            <label class="f">到期日规则<select id="g-rule"><option value="round365">初始 + ROUND(N×365)</option><option value="days365">初始 + 365N − 1</option><option value="months">初始 + N×12 个月 − 1</option></select></label>
+            <label class="f">默认延期年数<input type="number" id="g-ext" step="0.5" min="0" value="0.5"></label>
+            <label class="f">币种<input type="text" id="g-ccy" value="USD"></label>
+            <label class="f w2">指数代理（无行情持仓）<input type="text" id="g-proxy" value="XBI, NBI"></label>
+          </div>
+          <h4>Carry 分档</h4>
+          <table class="edit" id="g-tiers"></table>
+          <button class="btn ghost sm" id="g-tier-add">＋ 分档</button>
+        </div>
+
+        <div class="card" style="margin-top:16px" id="g-pf-card" hidden>
+          <div class="hd"><h3>Portfolio</h3>
+            <div class="ctl"><label class="f">报表日<select id="g-period"></select></label>
+              <label class="f">新报表日<input type="date" id="g-newpe"></label><button class="btn ghost" id="g-addpe">添加</button></div></div>
+          <div class="form">
+            <label class="f">ITD Carry（折前）<input type="number" id="g-itd"></label>
+            <label class="f">YTD Carry（折前）<input type="number" id="g-ytd"></label>
+            <label class="f">其他调整<input type="number" id="g-adj" value="0"></label>
+            <label class="f">ITD Gross Gain<input type="number" id="g-gg"></label>
+            <label class="f">ITD PR<input type="number" id="g-pr"></label>
+          </div>
+          <div class="tw" style="margin-top:12px"><table class="edit" id="g-hold"></table></div>
+          <div class="ctl" style="margin-top:10px;justify-content:space-between">
+            <div class="ctl"><button class="btn ghost sm" id="g-row">＋ 持仓</button><button class="btn ghost sm" id="g-paste">从 Excel 粘贴</button></div>
+            <div class="ctl"><span id="g-sum" class="muted small"></span><button class="btn ghost danger" id="g-delpe">删除该报表日</button><button class="btn" id="g-savepf">保存 Portfolio</button></div>
+          </div>
+          <div id="g-paste-box" hidden style="margin-top:10px"><textarea id="g-paste-t" rows="6" placeholder="公司&#9;代码&#9;估值"></textarea>
+            <div class="ctl" style="margin-top:8px"><button class="btn ghost sm" id="g-paste-ok">替换持仓</button></div></div>
+        </div>
+
+        <div class="card" style="margin-top:16px" id="g-px-card" hidden>
+          <div class="hd"><h3>行情覆盖</h3><div class="ctl"><span id="g-need" class="muted small"></span><button class="btn ghost" id="g-fetch">抓取收盘价</button><button class="btn" id="g-calc">计算</button></div></div>
+          <div class="tw"><table id="g-cov"></table></div>
+        </div>
+      </div>
+    </div>
   </section>
 
   <!-- 情景计算 -->
   <section class="sec" id="s-calc">
-    <div class="top"><div><h1>情景计算</h1><div class="sub">选择基金、延期假设与方法，实时重算全部报表日；点击标的查看收盘价窗口与对数收益率分布</div></div></div>
+    <div class="top"><h1>情景计算</h1><span class="muted small" id="c-runid"></span></div>
     <div class="card"><div class="ctl">
-      <label class="f">基金<select id="c-fund"></select></label>
+      <label class="f">产品<select id="c-fund" class="fundsel"></select></label>
       <label class="f">延期年数<input type="number" id="c-ext" value="0.5" step="0.5" min="0" style="width:100px"></label>
-      <label class="f">方法<select id="c-method"><option value="option1">Option1 · 平均收益率法</option><option value="option2">Option2 · 最低收益率法</option></select></label>
-      <label class="f">置信度<select id="c-conf"><option value="0.95">95%（Z=1.96）</option><option value="0.9">90%（Z=1.645）</option><option value="0.99">99%（Z=2.576）</option></select></label>
-      <label class="f">Option2 含 Z×SE<select id="c-se"><option value="">否（Claire 算法）</option><option value="1">是</option></select></label>
-      <button class="btn" id="c-run">重新计算</button>
+      <label class="f">方法<select id="c-method"><option value="option1">Option1 平均收益率</option><option value="option2">Option2 最低收益率</option></select></label>
+      <label class="f">置信度<select id="c-conf"><option value="0.95">95%</option><option value="0.9">90%</option><option value="0.99">99%</option></select></label>
+      <label class="f">Option2 含 Z×SE<select id="c-se"><option value="">否</option><option value="1">是</option></select></label>
+      <button class="btn" id="c-run">计算</button>
     </div></div>
-    <div class="card" style="margin-top:16px"><h3>结果（按报表日）</h3><div class="tw"><table id="t-periods"></table></div></div>
-    <div class="card" style="margin-top:16px"><div class="ctl" style="justify-content:space-between"><h3 style="margin:0">持仓明细</h3>
+    <div class="card" style="margin-top:16px"><h3>按报表日</h3><div class="tw"><table id="t-periods"></table></div></div>
+    <div class="card" style="margin-top:16px"><div class="hd"><h3>持仓明细</h3>
       <label class="f">报表日<select id="c-period"></select></label></div>
-      <div class="tw" style="margin-top:10px"><table id="t-hold"></table></div></div>
+      <div class="tw"><table id="t-hold"></table></div></div>
   </section>
 
-  <!-- 对比 -->
+  <!-- 方法对比 -->
   <section class="sec" id="s-compare">
-    <div class="top"><div><h1>方案对比</h1><div class="sub">Option1 / Option2 × 延期年数 × 报表日 — 对应底稿 Summary 页</div></div>
-      <div class="ctl"><label class="f">基金<select id="m-fund"></select></label><label class="f">延期年数（逗号分隔）<input type="text" id="m-ext" value="0.5,4"></label><button class="btn" id="m-run">对比</button></div></div>
-    <div class="grid g11"><div class="card"><h3>综合折扣率</h3><div id="c-cmp-rate" class="chart"></div></div>
-      <div class="card"><h3>YTD Carried Interest（折后）</h3><div id="c-cmp-ytd" class="chart"></div></div></div>
-    <div class="card" style="margin-top:16px"><div class="tw"><table id="t-cmp"></table></div></div>
+    <div class="top"><h1>方法对比</h1></div>
+    <div class="card params">
+      <div class="pgrid">
+        <div><div class="pl">产品</div><select id="m-fund" class="fundsel"></select></div>
+        <div><div class="pl">方法</div><div class="chips" id="m-methods"><button data-v="option1" class="on">Option1 平均收益率</button><button data-v="option2" class="on">Option2 最低收益率</button></div></div>
+        <div><div class="pl">延期年数</div><div class="chips" id="m-ext"><button data-v="0.5" class="on">0.5</button><button data-v="1">1</button><button data-v="2">2</button><button data-v="4" class="on">4</button><button data-v="6">6</button></div>
+          <input type="number" id="m-ext-add" step="0.25" min="0" placeholder="其他" style="width:80px;min-width:0;margin-left:6px"></div>
+        <div><div class="pl">置信度</div><select id="m-conf"><option value="0.95">95%</option><option value="0.9">90%</option><option value="0.99">99%</option></select></div>
+        <div class="go"><button class="btn" id="m-run">对比</button></div>
+      </div>
+    </div>
+    <div id="m-out" hidden>
+      <div class="card" style="margin-top:16px">
+        <div class="hd"><h3>结果矩阵</h3><div class="seg" id="m-metric">
+          <button data-v="discount_rate" class="on">综合折扣率</button><button data-v="decrease">估值下降</button><button data-v="movement">Carry 减少</button><button data-v="itd_after">ITD（折后）</button><button data-v="ytd_after">YTD（折后）</button></div></div>
+        <div class="tw"><table id="t-cmp" class="matrix"></table></div>
+      </div>
+      <div class="card" style="margin-top:16px"><div id="c-cmp" class="chart"></div></div>
+      <div class="card" style="margin-top:16px"><div class="hd"><h3>持仓级对比</h3><label class="f">报表日<select id="m-period"></select></label></div>
+        <div class="tw"><table id="t-cmp-h" class="matrix"></table></div></div>
+    </div>
+  </section>
+
+  <!-- 计算记录 -->
+  <section class="sec" id="s-runs">
+    <div class="top"><h1>计算记录</h1><div class="ctl"><label class="f">产品<select id="r-fund"><option value="">全部</option></select></label></div></div>
+    <div class="card"><div class="tw" style="max-height:none"><table id="t-runs"></table></div></div>
   </section>
 
   <!-- 收盘价库 -->
   <section class="sec" id="s-prices">
-    <div class="top"><div><h1>上市企业收盘价库</h1><div class="sub">DATA Tab 单独入库，按代码 / 日期区间检索，支持 CSV 下载</div></div>
-      <div class="ctl"><input type="text" id="p-q" placeholder="搜索代码或名称"></div></div>
+    <div class="top"><h1>收盘价库</h1><div class="ctl"><input type="text" id="p-q" placeholder="代码 / 名称"></div></div>
     <div class="grid g2">
-      <div class="card"><div class="ctl" style="justify-content:space-between"><h3 id="p-title" style="margin:0">选择左侧代码</h3>
+      <div class="card"><div class="hd"><h3 id="p-title" style="margin:0">—</h3>
         <div class="ctl"><input type="date" id="p-start"><input type="date" id="p-end"><button class="btn ghost" id="p-go">检索</button><a class="btn ghost" id="p-csv" href="#">CSV</a></div></div>
         <div id="c-price" class="chart" style="height:420px"></div><div id="p-stat" class="small muted"></div></div>
-      <div class="card"><h3>证券列表</h3><div class="tw" style="max-height:470px"><table id="t-sec"></table></div></div>
+      <div class="card"><h3>证券</h3><div class="tw" style="max-height:470px"><table id="t-sec"></table></div></div>
     </div>
-  </section>
-
-  <!-- 复算 -->
-  <section class="sec" id="s-recalc">
-    <div class="top"><div><h1>复算报告</h1><div class="sub">平台引擎逐格重算两份 Excel 底稿，与 Excel 缓存值比对（容差 1e-9）</div></div></div>
-    <div class="grid g3" id="r-kpi"></div>
-    <div class="card" style="margin-top:16px"><h3>跨文件验证：同一份 DATA 计算 Option1 / Option2，对比 240630 底稿</h3><div class="tw"><table id="t-cross"></table></div></div>
-    <div class="grid g11" style="margin-top:16px">
-      <div class="card"><h3 id="r1-title">240630 底稿</h3><div class="tw"><table id="t-r1"></table></div></div>
-      <div class="card"><h3 id="r2-title">Cycle1 底稿</h3><div class="tw"><table id="t-r2"></table></div></div></div>
-    <div class="card" style="margin-top:16px"><h3>差异明细</h3><div id="r-mis" class="small"></div></div>
-  </section>
+      </section>
 
   <!-- 导入 -->
   <section class="sec" id="s-import">
-    <div class="top"><div><h1>数据导入</h1><div class="sub">一期手工导入；数据结构与后续 Wind 接口保持一致</div></div></div>
+    <div class="top"><h1>数据导入</h1></div>
     <div class="grid g11">
-      <div class="card"><h3>收盘价（DATA Tab / 长表 CSV / zip）</h3>
-        <p class="small muted">xlsx：读取指定工作表，每两列一组（Date, 收盘价），表头为代码；CSV：code,date,close。同代码同日期覆盖更新。</p>
+      <div class="card"><h3>收盘价（xlsx / csv / zip）</h3>
         <div class="ctl"><label class="f">工作表<input type="text" id="i-sheet" value="DATA"></label></div>
-        <label class="drop" style="display:block;margin-top:12px"><input type="file" id="i-px" hidden accept=".xlsx,.csv,.zip">点击选择文件</label>
+        <label class="drop" style="display:block;margin-top:12px"><input type="file" id="i-px" hidden accept=".xlsx,.csv,.zip">选择文件</label>
         <div id="i-px-r" class="small" style="margin-top:10px"></div></div>
-      <div class="card"><h3>上市企业模型底稿（整本）</h3>
-        <p class="small muted">导入 DATA（收盘价）、Cycle1投资（各期估值，代码 US = 指数代理）、汇总（初始到期日、ITD/YTD Carry）。</p>
-        <div class="ctl"><label class="f">基金代码<input type="text" id="i-fc" value="OPP" style="width:90px"></label><label class="f">基金名称<input type="text" id="i-fn" value="Opportunity Cycle 1"></label>
+      <div class="card"><h3>上市企业模型底稿</h3>
+        <div class="ctl"><label class="f">产品代码<input type="text" id="i-fc" value="OPP" style="width:90px"></label><label class="f">产品名称<input type="text" id="i-fn" value="Opportunity Cycle 1"></label>
           <label class="f">LP 份额<input type="number" id="i-lp" value="0.99" step="0.001" style="width:90px"></label><label class="f">Carry 比例<input type="number" id="i-cr" value="0.2" step="0.01" style="width:90px"></label></div>
-        <label class="drop" style="display:block;margin-top:12px"><input type="file" id="i-wb" hidden accept=".xlsx,.zip">点击选择底稿</label>
+        <label class="drop" style="display:block;margin-top:12px"><input type="file" id="i-wb" hidden accept=".xlsx,.zip">选择底稿</label>
         <div id="i-wb-r" class="small" style="margin-top:10px"></div></div>
     </div>
     <div class="card" style="margin-top:16px"><h3>导入记录</h3><div class="tw"><table id="t-imp"></table></div></div>
-  </section>
-
-  <!-- 口径 -->
-  <section class="sec" id="s-method">
-    <div class="top"><div><h1>计算口径</h1><div class="sub">与 Excel 底稿逐格一致的实现说明</div></div></div>
-    <div class="grid g11">
-      <div class="card"><h3>单标的折扣率</h3><div class="formula">
-        到期日 E = 初始到期日 + ROUND(延期年数×365, 0)<br>剩余天数 L = E − 报表日（日历天）<br>
-        窗口 = (报表日 − L, 报表日] 内每个交易日 t<br>r<sub>t</sub> = ln( P(t) / P(t − L) )，P(t−L) 精确匹配日期<br>
-        μ = AVERAGE(r)，SE = STDEVP(r) / √n<br>
-        Option1：FV = EXP(μ − Z×SE)<br>Option2（Claire）：FV = EXP(MIN(r))<br>D2 = 1 − FV<br>
-        D1（报表日回撤率）= (J − I) / J，J = ≤报表日最近收盘价，I = 窗口最低价<br>
-        D = MAX(D1, D2)；D2 不可算时取 D1</div></div>
-      <div class="card"><h3>基金层与 Carry</h3><div class="formula">
-        无行情持仓（代码 US）：D = MAX(D<sub>XBI</sub>, D<sub>NBI</sub>)<br>
-        估值下降 = Σ V<sub>i</sub>×D<sub>i</sub>；综合折扣率 = 估值下降 / ΣV<br>
-        Carry 减少额 = −估值下降 × LP 份额 × Carry 比例<br>
-        &nbsp;&nbsp;OPP 99%×20%，VIII 98%×20%，IX 97.458%×20% + 0.542%×10%<br>
-        ITD(折后) = ITD + Carry 减少额 + 其他调整<br>YTD(折后) = ITD(折后) − 上期 ITD(折后)<br>
-        临界折扣率（VIII+Surplus）：保持最早一期 ITD 不变倒推</div>
-        <p class="small muted">空窗口（已退市）按 Excel MIN/MAX(空)=0 口径，回撤率 = 100%。</p></div>
-    </div>
   </section>
   </main>
 </div>
@@ -131,8 +167,8 @@
 <div class="toast" id="toast"></div>
 <div id="lock" style="position:fixed;inset:0;z-index:50;display:grid;place-items:center;background:radial-gradient(1200px 600px at 10% -10%,rgba(124,92,255,.22),transparent 60%),#0b0f1a">
   <div class="card" style="width:380px;padding:32px">
-    <div class="brand"><div class="logo"></div><div><b>折扣率模型平台</b><small>VIVO Capital · GP Carry Discount</small></div></div>
-    <p class="sub" style="margin:0 0 18px">数据已加密，请输入访问密码。解密只在你的浏览器内进行。</p>
+    <div class="brand"><div class="logo"></div><div><b>折扣率模型平台</b><small>VIVO Capital</small></div></div>
+    <p class="sub" style="margin:0 0 18px">请输入访问密码</p>
     <input id="lk-pw" type="password" placeholder="访问密码" style="width:100%;margin-bottom:12px" autocomplete="current-password">
     <button class="btn" id="lk-go" style="width:100%;text-align:center;box-sizing:border-box">解锁</button>
     <p id="lk-err" style="color:#f87171;font-size:13px;min-height:18px"></p>

@@ -43,7 +43,7 @@ select:focus,input:focus{border-color:var(--ac)}
 .btn{all:unset;cursor:pointer;padding:10px 16px;border-radius:11px;background:linear-gradient(135deg,var(--ac),#5b8cff);color:#fff;font-weight:600;font-size:14px;box-shadow:0 8px 20px rgba(124,92,255,.35)}
 .btn:hover{filter:brightness(1.1)}.btn.ghost{background:var(--card);box-shadow:none;border:1px solid var(--card-b);color:var(--tx)}
 table{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
-th{color:var(--tx3);font-weight:500;text-align:left;padding:9px 10px;border-bottom:1px solid var(--card-b);position:sticky;top:0;background:#121a2e;z-index:1}
+th{white-space:nowrap;color:var(--tx3);font-weight:500;text-align:left;padding:9px 10px;border-bottom:1px solid var(--card-b);position:sticky;top:0;background:#121a2e;z-index:1}
 td{white-space:nowrap;padding:9px 10px;border-bottom:1px solid rgba(255,255,255,.05)}
 tr:hover td{background:rgba(255,255,255,.03)}
 td.n,th.n{text-align:right}
@@ -57,7 +57,7 @@ td.n,th.n{text-align:right}
 .muted{color:var(--tx3)}.small{font-size:12px}
 .sec{display:none}.sec.on{display:block;animation:fade .25s ease}
 @keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
-.drawer{position:fixed;top:0;right:-760px;width:740px;max-width:96vw;height:100vh;background:#0f1526;border-left:1px solid var(--card-b);box-shadow:-20px 0 60px rgba(0,0,0,.5);transition:right .3s ease;z-index:20;padding:22px;overflow:auto}
+.drawer{position:fixed;top:0;right:-1000px;width:980px;max-width:96vw;height:100vh;background:#0f1526;border-left:1px solid var(--card-b);box-shadow:-20px 0 60px rgba(0,0,0,.5);transition:right .3s ease;z-index:20;padding:22px;overflow:auto}
 .drawer.on{right:0}
 .x{all:unset;cursor:pointer;float:right;font-size:22px;color:var(--tx2)}
 .formula{font-family:ui-monospace,Menlo,monospace;font-size:12px;color:#c4b5fd;background:rgba(124,92,255,.08);padding:10px 12px;border-radius:10px;line-height:1.7}
@@ -69,3 +69,30 @@ td.n,th.n{text-align:right}
 .login{display:grid;place-items:center;height:100vh}
 .login .card{width:380px;padding:32px}
 .login input{width:100%;margin-bottom:12px}
+.hd{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap;margin-bottom:12px}.hd h3{margin:0}
+.cfg{display:grid;grid-template-columns:260px 1fr;gap:16px}
+@media(max-width:1100px){.cfg{grid-template-columns:1fr}}
+.list .it{padding:10px 12px;border-radius:10px;cursor:pointer;margin-bottom:4px}
+.list .it:hover{background:var(--card)}.list .it.on{background:rgba(124,92,255,.2);box-shadow:inset 2px 0 0 var(--ac)}
+.list .it b{display:block;font-size:13px}.list .it span{font-size:12px;color:var(--tx3)}
+.form{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}.form .w2{grid-column:span 2}
+.form input,.form select{min-width:0;width:100%}
+@media(max-width:1100px){.form{grid-template-columns:1fr 1fr}}
+h4{font-size:12px;color:var(--tx3);font-weight:500;margin:16px 0 8px}
+table.edit input{min-width:0;width:100%;padding:6px 8px;font-size:13px;border-radius:8px}
+table.edit td{padding:4px 6px}
+.btn.sm{padding:7px 12px;font-size:13px}.btn.danger{color:var(--bad)}
+textarea{width:100%;background:rgba(255,255,255,.06);border:1px solid var(--card-b);color:var(--tx);border-radius:10px;padding:10px;font:13px ui-monospace,Menlo,monospace}
+.empty{text-align:center;padding:40px;color:var(--tx2)}
+.params .pgrid{display:grid;grid-template-columns:200px 1.3fr 1.3fr 120px auto;gap:18px;align-items:end}
+@media(max-width:1100px){.params .pgrid{grid-template-columns:1fr 1fr}}
+.pl{font-size:12px;color:var(--tx2);margin-bottom:6px}
+.params select{width:100%;min-width:0}.params .go{text-align:right}
+.chips{display:inline-flex;flex-wrap:wrap;gap:6px}
+.chips button{all:unset;cursor:pointer;padding:7px 12px;border-radius:9px;font-size:13px;border:1px solid var(--card-b);color:var(--tx2)}
+.chips button.on{background:rgba(124,92,255,.25);border-color:var(--ac);color:#fff}
+table.matrix th.grp{text-align:center;border-bottom:1px solid var(--card-b)}
+table.matrix td.best{color:var(--warn);font-weight:600}
+table.matrix td.diff{color:var(--ac2)}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;vertical-align:0}
+.cov-ok{color:var(--ok)}.cov-bad{color:var(--bad)}
