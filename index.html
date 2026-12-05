@@ -106,26 +106,26 @@
   <!-- 方法对比 -->
   <section class="sec" id="s-compare">
     <div class="top"><h1>方法对比</h1></div>
-    <div class="card params">
-      <div class="pgrid">
-        <div><div class="pl">产品</div><select id="m-fund" class="fundsel"></select></div>
-        <div><div class="pl">方法</div><div class="chips" id="m-methods"><button data-v="option1" class="on">Option1 平均收益率</button><button data-v="option2" class="on">Option2 最低收益率</button></div></div>
-        <div><div class="pl">延期年数</div><div class="chips" id="m-ext"><button data-v="0.5" class="on">0.5</button><button data-v="1">1</button><button data-v="2">2</button><button data-v="4" class="on">4</button><button data-v="6">6</button></div>
-          <input type="number" id="m-ext-add" step="0.25" min="0" placeholder="其他" style="width:80px;min-width:0;margin-left:6px"></div>
-        <div><div class="pl">置信度</div><select id="m-conf"><option value="0.95">95%</option><option value="0.9">90%</option><option value="0.99">99%</option></select></div>
-        <div class="go"><button class="btn" id="m-run">对比</button></div>
-      </div>
+    <div class="card cmp-params">
+      <div class="cp"><div class="pl">产品</div><select id="m-fund" class="fundsel"></select></div>
+      <div class="cp"><div class="pl">对比方法</div><div class="checks" id="m-methods">
+        <label><input type="checkbox" value="option1" checked><span>Option1 平均收益率</span></label>
+        <label><input type="checkbox" value="option2" checked><span>Option2 最低收益率</span></label></div></div>
+      <div class="cp"><div class="pl">延期年数</div><div class="checks" id="m-ext">
+        <label><input type="checkbox" value="0.5" checked><span>0.5 年</span></label>
+        <label><input type="checkbox" value="1"><span>1 年</span></label>
+        <label><input type="checkbox" value="2"><span>2 年</span></label>
+        <label><input type="checkbox" value="4" checked><span>4 年</span></label>
+        <label><input type="checkbox" value="6"><span>6 年</span></label></div></div>
+      <div class="cp"><div class="pl">置信度</div><select id="m-conf"><option value="0.95">95%</option><option value="0.9">90%</option><option value="0.99">99%</option></select></div>
+      <div class="cp st" id="m-status"></div>
     </div>
-    <div id="m-out" hidden>
-      <div class="card" style="margin-top:16px">
-        <div class="hd"><h3>结果矩阵</h3><div class="seg" id="m-metric">
-          <button data-v="discount_rate" class="on">综合折扣率</button><button data-v="decrease">估值下降</button><button data-v="movement">Carry 减少</button><button data-v="itd_after">ITD（折后）</button><button data-v="ytd_after">YTD（折后）</button></div></div>
-        <div class="tw"><table id="t-cmp" class="matrix"></table></div>
-      </div>
-      <div class="card" style="margin-top:16px"><div id="c-cmp" class="chart"></div></div>
-      <div class="card" style="margin-top:16px"><div class="hd"><h3>持仓级对比</h3><label class="f">报表日<select id="m-period"></select></label></div>
-        <div class="tw"><table id="t-cmp-h" class="matrix"></table></div></div>
+    <div class="grid g4" id="m-kpi" style="margin-top:16px"></div>
+    <div class="grid g11" style="margin-top:16px">
+      <div class="card"><h3>综合折扣率</h3><div id="c-cmp-rate" class="chart"></div></div>
+      <div class="card"><h3>YTD Carried Interest（折后）</h3><div id="c-cmp-ytd" class="chart"></div></div>
     </div>
+    <div class="card" style="margin-top:16px"><h3>明细</h3><div class="tw"><table id="t-cmp" class="cmp"></table></div></div>
   </section>
 
   <!-- 计算记录 -->

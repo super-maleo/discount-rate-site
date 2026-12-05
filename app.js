@@ -26,7 +26,7 @@ async function busy(btn, fn) { const t = btn.innerHTML; btn.innerHTML = '<span c
 function go(s) {
   $$('#nav button').forEach(x => x.classList.toggle('on', x.dataset.s === s));
   $$('.sec').forEach(x => x.classList.toggle('on', x.id === 's-' + s));
-  ({dash: loadDash, config: loadConfig, calc: runCalc, runs: loadRuns, prices: loadSecs, import: loadImports})[s]?.();
+  ({dash: loadDash, config: loadConfig, calc: runCalc, compare: runCompare, runs: loadRuns, prices: loadSecs, import: loadImports})[s]?.();
   setTimeout(() => Object.values(charts).forEach(c => c.resize()), 50);
 }
 $$('#nav button').forEach(b => b.onclick = () => go(b.dataset.s));
@@ -235,56 +235,61 @@ async function detail(code, report, maturity) {
 }
 
 // ---------------- 方法对比 ----------------
-$$('#m-methods button, #m-ext button').forEach(b => b.onclick = () => b.classList.toggle('on'));
-$('#m-ext-add').onchange = e => { const v = +e.target.value; e.target.value = '';
-  if (!(v >= 0) || $$('#m-ext button').some(b => +b.dataset.v === v)) return;
-  $('#m-ext').insertAdjacentHTML('beforeend', `<button data-v="${v}" class="on">${v}</button>`); $('#m-ext button:last-child').onclick = function () { this.classList.toggle('on'); }; };
-$$('#m-metric button').forEach(b => b.onclick = () => { $$('#m-metric button').forEach(x => x.classList.toggle('on', x === b)); renderCmp(); });
-$('#m-period').onchange = renderCmpHold;
-$('#m-run').onclick = () => busy($('#m-run'), async () => {
-  const methods = $$('#m-methods button.on').map(b => b.dataset.v), ext = $$('#m-ext button.on').map(b => +b.dataset.v).sort((a, b) => a - b);
-  S.cmp = await api('/api/compare', {method: 'POST', json: {fund_id: +$('#m-fund').value, methods, ext_years: ext, confidence: +$('#m-conf').value}});
-  $('#m-out').hidden = false;
-  $('#m-period').innerHTML = S.cmp.periods.map(p => `<option>${p}</option>`).join('');
-  renderCmp(); renderCmpHold();
-});
-const scnName = s => `${METHOD[s.method]} · ${s.ext_years} 年`;
-const METRIC = {discount_rate: [pct, '综合折扣率', 'max'], decrease: [num, '估值下降', 'max'], movement: [num, 'Carry 减少', 'min'], itd_after: [num, 'ITD（折后）', 'min'], ytd_after: [num, 'YTD（折后）', 'min']};
-function renderCmp() {
-  const m = $('#m-metric button.on').dataset.v, [fmt, label, worst] = METRIC[m], X = S.cmp, sc = X.scenarios;
-  const exts = [...new Set(sc.map(s => s.ext_years))], both = exts.filter(e => sc.some(s => s.ext_years === e && s.method === 'option1') && sc.some(s => s.ext_years === e && s.method === 'option2'));
-  let h = `<tr><th rowspan="2">报表日</th>${exts.map(e => { const n = sc.filter(s => s.ext_years === e).length + (both.includes(e) ? 1 : 0); return `<th class="grp" colspan="${n}">延期 ${e} 年 · 到期 ${sc.find(s => s.ext_years === e).periods[X.periods[0]]?.maturity || ''}</th>`; }).join('')}</tr><tr>`;
-  exts.forEach(e => { sc.filter(s => s.ext_years === e).forEach(s => h += `<th class="n"><span class="dot" style="background:${PAL[sc.indexOf(s) % PAL.length]}"></span>${METHOD[s.method]}</th>`); if (both.includes(e)) h += '<th class="n">差（2−1）</th>'; });
-  h += '</tr>';
-  X.periods.forEach(pe => {
-    const vals = sc.map(s => s.periods[pe]?.[m]).filter(v => v != null), best = vals.length ? (worst === 'max' ? Math.max(...vals) : Math.min(...vals)) : null;
-    h += `<tr><td>${pe}</td>`;
-    exts.forEach(e => {
-      sc.filter(s => s.ext_years === e).forEach(s => { const v = s.periods[pe]?.[m]; h += `<td class="n ${v === best && sc.length > 1 ? 'best' : ''}">${fmt(v)}</td>`; });
-      if (both.includes(e)) { const a = sc.find(s => s.ext_years === e && s.method === 'option1').periods[pe]?.[m], b = sc.find(s => s.ext_years === e && s.method === 'option2').periods[pe]?.[m];
-        h += `<td class="n diff">${a == null || b == null ? '—' : (m === 'discount_rate' ? (b - a >= 0 ? '+' : '') + ((b - a) * 100).toFixed(2) + 'pp' : num(b - a))}</td>`; }
-    });
-    h += '</tr>';
-  });
-  $('#t-cmp').innerHTML = h;
-  const xs = [...X.periods].reverse();
-  chart('c-cmp').setOption({...base, grid: {left: 70, right: 24, top: 44, bottom: 36}, xAxis: {type: 'category', data: xs, ...axis},
-    yAxis: {type: 'value', ...axis, axisLabel: {color: C.tx2, formatter: v => m === 'discount_rate' ? v * 100 + '%' : v / 1e6 + 'M'}},
-    tooltip: {...base.tooltip, valueFormatter: v => fmt(v)},
-    series: sc.map((s, i) => ({name: scnName(s), type: 'bar', barMaxWidth: 26, itemStyle: {color: PAL[i % PAL.length], borderRadius: [4, 4, 0, 0]}, data: xs.map(p => s.periods[p]?.[m] ?? null)}))}, true);
+// 颜色区分方法（Option1 紫 / Option2 青），深浅与线型区分延期年数；改任何参数自动重算
+const MCOL = {option1: ['#7c5cff', '#b8a6ff', '#5b3fd6', '#ddd3ff', '#4c1d95'], option2: ['#22d3ee', '#93ecfa', '#0891b2', '#cffafe', '#155e75']};
+const DASH = ['solid', 'dashed', 'dotted', [8, 4, 2, 4], [2, 2]];
+let cmpTimer;
+function cmpChanged() { clearTimeout(cmpTimer); cmpTimer = setTimeout(runCompare, 150); }
+['#m-fund', '#m-conf'].forEach(s => $(s).addEventListener('change', cmpChanged));
+$$('#m-methods input, #m-ext input').forEach(i => i.addEventListener('change', cmpChanged));
+async function runCompare() {
+  if (!S.funds.length) return;
+  const methods = $$('#m-methods input:checked').map(i => i.value), ext = $$('#m-ext input:checked').map(i => +i.value).sort((a, b) => a - b);
+  if (!methods.length || !ext.length) { $('#m-status').innerHTML = '<span class="pill bad">请至少勾选一种方法和一个延期年数</span>'; return; }
+  $('#m-status').innerHTML = '<span class="spin"></span>';
+  try { S.cmp = await api('/api/compare', {method: 'POST', json: {fund_id: +$('#m-fund').value, methods, ext_years: ext, confidence: +$('#m-conf').value}}); }
+  catch (e) { $('#m-status').innerHTML = `<span class="pill bad">${esc(e.message)}</span>`; return; }
+  $('#m-status').innerHTML = `<span class="muted small">${S.cmp.scenarios.length} 个情景 × ${S.cmp.periods.length} 个报表日</span>`;
+  renderCompare();
 }
-function renderCmpHold() {
-  const pe = $('#m-period').value, sc = S.cmp.scenarios, first = sc[0].periods[pe]; if (!first) return;
-  const hs = first.holdings.map((h, i) => ({...h, i})).sort((a, b) => b.fmv - a.fmv);
-  let h = `<tr><th>公司</th><th>代码</th><th class="n">估值</th>${sc.map((s, i) => `<th class="n"><span class="dot" style="background:${PAL[i % PAL.length]}"></span>${scnName(s)}</th>`).join('')}</tr>`;
-  hs.forEach(x => {
-    const vals = sc.map(s => s.periods[pe].holdings[x.i]);
-    const mx = Math.max(...vals.map(v => v.discount ?? -1));
-    h += `<tr><td>${esc(x.company)}</td><td>${x.code === 'US' ? '<span class="pill px">指数代理</span>' : esc(x.code)}</td><td class="n">${num(x.fmv)}</td>` +
-      vals.map(v => `<td class="n ${v.discount === mx && sc.length > 1 ? 'best' : ''}" title="D1 ${pct(v.d1)} · D2 ${pct(v.d2)}">${pct(v.discount)}<div class="small muted">${v.source === 'D1' || v.source === 'D2' ? v.source : ''}</div></td>`).join('') + '</tr>';
-  });
-  h += `<tr><td colspan="3"><b>综合</b></td>${sc.map(s => `<td class="n"><b>${pct(s.periods[pe].discount_rate)}</b></td>`).join('')}</tr>`;
-  $('#t-cmp-h').innerHTML = h;
+function renderCompare() {
+  const X = S.cmp, sc = X.scenarios, exts = [...new Set(sc.map(s => s.ext_years))], ms = [...new Set(sc.map(s => s.method))];
+  const name = s => `${METHOD[s.method]} · 延期 ${s.ext_years} 年`, col = s => MCOL[s.method][exts.indexOf(s.ext_years) % 5], dash = s => DASH[exts.indexOf(s.ext_years) % 5];
+  const latest = X.periods[0], get = (m, e, pe) => sc.find(s => s.method === m && s.ext_years === e)?.periods[pe];
+  const sg = v => (v >= 0 ? '+' : '');
+  // 最新报表日：每个延期一张卡，Option1 / Option2 并排
+  $('#m-kpi').innerHTML = exts.map(e => {
+    const a = get('option1', e, latest), b = get('option2', e, latest), any = a || b;
+    return `<div class="card kpi"><div class="l">${latest} · 延期 ${e} 年</div>
+      <div class="kv">${a ? `<div><small>Option1</small><b style="color:${MCOL.option1[0]}">${pct(a.discount_rate)}</b></div>` : ''}${b ? `<div><small>Option2</small><b style="color:${MCOL.option2[0]}">${pct(b.discount_rate)}</b></div>` : ''}</div>
+      <div class="d">到期 ${any.maturity}${a || b ? ' · ' : ''}${a && b ? `差 ${sg(b.discount_rate - a.discount_rate)}${((b.discount_rate - a.discount_rate) * 100).toFixed(2)}pp · ` : ''}YTD（折后）${[a, b].filter(Boolean).map(x => mny(x.ytd_after)).join(' / ')}</div></div>`;
+  }).join('');
+  const xs = [...X.periods].reverse();
+  chart('c-cmp-rate').setOption({...base, legend: {...base.legend, type: 'scroll'}, grid: {left: 56, right: 56, top: 44, bottom: 36},
+    xAxis: {type: 'category', data: xs, ...axis}, yAxis: {type: 'value', ...axis, axisLabel: {color: C.tx2, formatter: v => v * 100 + '%'}},
+    tooltip: {...base.tooltip, valueFormatter: v => pct(v)},
+    series: sc.map(s => ({name: name(s), type: 'line', symbolSize: 8, data: xs.map(p => s.periods[p]?.discount_rate ?? null), itemStyle: {color: col(s)}, lineStyle: {color: col(s), width: 2.5, type: dash(s)},
+      endLabel: {show: true, color: col(s), formatter: p => pct(p.value, 1)}}))}, true);
+  chart('c-cmp-ytd').setOption({...base, legend: {...base.legend, type: 'scroll'}, grid: {left: 64, right: 24, top: 44, bottom: 36},
+    xAxis: {type: 'category', data: xs, ...axis}, yAxis: {type: 'value', ...axis, axisLabel: {color: C.tx2, formatter: v => v / 1e6 + 'M'}},
+    tooltip: {...base.tooltip, valueFormatter: v => mny(v)},
+    series: sc.map(s => ({name: name(s), type: 'bar', barMaxWidth: 22, data: xs.map(p => s.periods[p]?.ytd_after ?? null), itemStyle: {color: col(s), borderRadius: [4, 4, 0, 0]}}))}, true);
+  // 明细：按报表日分组，每个延期一行；两种方法都选时 Option1 / Option2 并排 + 差
+  const both = ms.length === 2, span = both ? 3 : 1;
+  const sub = both ? '<th class="n">Option1</th><th class="n">Option2</th><th class="n">差</th>' : `<th class="n">${METHOD[ms[0]]}</th>`;
+  let h = `<tr><th rowspan="2">报表日</th><th rowspan="2">延期</th><th rowspan="2">到期日</th>` +
+    ['综合折扣率', '估值下降', 'ITD Carry（折后）', 'YTD Carry（折后）'].map(t => `<th class="grp" colspan="${span}">${t}</th>`).join('') + `</tr><tr>${sub.repeat(4)}</tr>`;
+  X.periods.forEach((pe, gi) => exts.forEach((e, i) => {
+    const a = get('option1', e, pe), b = get('option2', e, pe), any = a || b;
+    const cell = (f, fmt, isPct) => {
+      if (!both) return `<td class="n">${fmt(any?.[f])}</td>`;
+      const d = a?.[f] == null || b?.[f] == null ? null : b[f] - a[f];
+      return `<td class="n">${fmt(a?.[f])}</td><td class="n">${fmt(b?.[f])}</td><td class="n diff">${d == null ? '—' : isPct ? sg(d) + (d * 100).toFixed(2) + 'pp' : sg(d) + num(d)}</td>`;
+    };
+    h += `<tr class="${i === 0 ? 'gs' : ''} ${gi % 2 ? 'alt' : ''}">${i === 0 ? `<td rowspan="${exts.length}"><b>${pe}</b></td>` : ''}<td>${e} 年</td><td>${any?.maturity || '—'}</td>` +
+      cell('discount_rate', v => v == null ? '—' : `<b>${pct(v)}</b>`, true) + cell('decrease', num) + cell('itd_after', num) + cell('ytd_after', num) + '</tr>';
+  }));
+  $('#t-cmp').innerHTML = h;
 }
 
 // ---------------- 计算记录 ----------------

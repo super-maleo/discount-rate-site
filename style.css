@@ -20,7 +20,8 @@ a{color:var(--ac2)}
 .nav button.on{background:linear-gradient(90deg,rgba(124,92,255,.25),rgba(124,92,255,.05));color:#fff;box-shadow:inset 2px 0 0 var(--ac)}
 .nav .ic{width:18px;text-align:center;opacity:.9}
 .side .foot{position:absolute;bottom:18px;left:16px;right:16px;color:var(--tx3);font-size:11px}
-.main{padding:26px 32px 60px;max-width:1500px}
+.main{padding:26px 32px 60px;max-width:1500px;min-width:0}
+.grid>*{min-width:0}
 .top{display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:22px;gap:16px;flex-wrap:wrap}
 h1{font-size:24px;margin:0;font-weight:650;letter-spacing:.2px}
 .sub{color:var(--tx2);font-size:13px;margin-top:6px}
@@ -84,15 +85,24 @@ table.edit td{padding:4px 6px}
 .btn.sm{padding:7px 12px;font-size:13px}.btn.danger{color:var(--bad)}
 textarea{width:100%;background:rgba(255,255,255,.06);border:1px solid var(--card-b);color:var(--tx);border-radius:10px;padding:10px;font:13px ui-monospace,Menlo,monospace}
 .empty{text-align:center;padding:40px;color:var(--tx2)}
-.params .pgrid{display:grid;grid-template-columns:200px 1.3fr 1.3fr 120px auto;gap:18px;align-items:end}
-@media(max-width:1100px){.params .pgrid{grid-template-columns:1fr 1fr}}
-.pl{font-size:12px;color:var(--tx2);margin-bottom:6px}
-.params select{width:100%;min-width:0}.params .go{text-align:right}
-.chips{display:inline-flex;flex-wrap:wrap;gap:6px}
-.chips button{all:unset;cursor:pointer;padding:7px 12px;border-radius:9px;font-size:13px;border:1px solid var(--card-b);color:var(--tx2)}
-.chips button.on{background:rgba(124,92,255,.25);border-color:var(--ac);color:#fff}
+.cmp-params{display:flex;flex-wrap:wrap;gap:22px 28px;align-items:flex-end}
+.cmp-params select{min-width:200px}.cmp-params .st{margin-left:auto;align-self:center}
+.pl{font-size:12px;color:var(--tx2);margin-bottom:8px}
+.checks{display:flex;flex-wrap:wrap;gap:8px}
+.checks label{cursor:pointer;user-select:none;position:relative}
+.checks input{position:absolute;opacity:0;pointer-events:none}
+.checks span{display:inline-flex;align-items:center;gap:7px;padding:8px 13px;border-radius:10px;border:1px solid var(--card-b);color:var(--tx2);font-size:13px;transition:.15s}
+.checks span::before{content:"";width:14px;height:14px;border-radius:4px;border:1.5px solid rgba(255,255,255,.35);box-sizing:border-box}
+.checks label:hover span{border-color:rgba(255,255,255,.3);color:var(--tx)}
+.checks input:checked+span{background:rgba(124,92,255,.22);border-color:var(--ac);color:#fff}
+.checks input:checked+span::before{background:var(--ac) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 8.5l3 3 6-7' stroke='white' stroke-width='2.2' fill='none'/%3E%3C/svg%3E") center/12px no-repeat;border-color:var(--ac)}
+.checks input:focus-visible+span{outline:2px solid var(--ac2)}
+.kpi .kv{display:flex;gap:26px;margin-top:6px}.kpi .kv small{display:block;font-size:11px;color:var(--tx3)}.kpi .kv b{font-size:26px;font-variant-numeric:tabular-nums}
+table.cmp th.grp{text-align:center;border-bottom:1px solid var(--card-b)}
+table.cmp tr.gs td{border-top:1px solid rgba(255,255,255,.14)}
+table.cmp tr.alt td{background:rgba(255,255,255,.018)}
 table.matrix th.grp{text-align:center;border-bottom:1px solid var(--card-b)}
 table.matrix td.best{color:var(--warn);font-weight:600}
-table.matrix td.diff{color:var(--ac2)}
+table.matrix td.diff,table.cmp td.diff{color:var(--ac2)}
 .dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;vertical-align:0}
 .cov-ok{color:var(--ok)}.cov-bad{color:var(--bad)}
