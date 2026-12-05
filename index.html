@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>折扣率模型平台 · VIVO Capital</title>
+<link rel="stylesheet" href="style.css">
+<script src="echarts.min.js"></script><script src="engine.js"></script>
+</head><body>
+<div class="app">
+  <aside class="side">
+    <div class="brand"><div class="logo"></div><div><b>折扣率模型平台</b><small>GP Carry Discount Engine</small></div></div>
+    <nav class="nav" id="nav">
+      <button data-s="dash" class="on"><span class="ic">◎</span>总览</button>
+      <button data-s="calc"><span class="ic">∑</span>情景计算</button>
+      <button data-s="compare"><span class="ic">⇄</span>方案对比</button>
+      <button data-s="prices"><span class="ic">↗</span>收盘价库</button>
+      <button data-s="recalc"><span class="ic">✓</span>复算报告</button>
+      
+      <button data-s="method"><span class="ic">ƒ</span>计算口径</button>
+    </nav>
+    <div class="foot"><span id="dbinfo">—</span><br><a href="#" id="logout">退出登录</a></div>
+  </aside>
+  <main class="main">
+
+  <!-- 总览 -->
+  <section class="sec on" id="s-dash">
+    <div class="top"><div><h1>基金折扣率总览</h1><div class="sub">按“最大回撤率”谨慎确认 GP Carried Interest · 数据来自收盘价库实时计算</div></div>
+      <div class="ctl">
+        <label class="f">基金<select id="d-fund"></select></label>
+        <label class="f">延期年数<select id="d-ext"><option>0.5</option><option>2</option><option>4</option><option>6</option></select></label>
+        <div class="seg" id="d-method"><button data-v="option1" class="on">Option1 平均收益率</button><button data-v="option2">Option2 最低收益率</button></div>
+      </div></div>
+    <div class="grid g4" id="kpis"></div>
+    <div class="grid g2" style="margin-top:16px">
+      <div class="card"><h3>各报表日基金综合折扣率</h3><div id="c-rate" class="chart"></div></div>
+      <div class="card"><h3>Carried Interest：折前 vs 折后（ITD）</h3><div id="c-carry" class="chart"></div></div>
+    </div>
+    <div class="card" style="margin-top:16px"><h3>最新报表日 · 各标的估值与折扣率贡献</h3><div id="c-contrib" class="chart"></div></div>
+  </section>
+
+  <!-- 情景计算 -->
+  <section class="sec" id="s-calc">
+    <div class="top"><div><h1>情景计算</h1><div class="sub">选择基金、延期假设与方法，实时重算全部报表日；点击标的查看收盘价窗口与对数收益率分布</div></div></div>
+    <div class="card"><div class="ctl">
+      <label class="f">基金<select id="c-fund"></select></label>
+      <label class="f">延期年数<input type="number" id="c-ext" value="0.5" step="0.5" min="0" style="width:100px"></label>
+      <label class="f">方法<select id="c-method"><option value="option1">Option1 · 平均收益率法</option><option value="option2">Option2 · 最低收益率法</option></select></label>
+      <label class="f">置信度<select id="c-conf"><option value="0.95">95%（Z=1.96）</option><option value="0.9">90%（Z=1.645）</option><option value="0.99">99%（Z=2.576）</option></select></label>
+      <label class="f">Option2 含 Z×SE<select id="c-se"><option value="">否（Claire 算法）</option><option value="1">是</option></select></label>
+      <button class="btn" id="c-run">重新计算</button>
+    </div></div>
+    <div class="card" style="margin-top:16px"><h3>结果（按报表日）</h3><div class="tw"><table id="t-periods"></table></div></div>
+    <div class="card" style="margin-top:16px"><div class="ctl" style="justify-content:space-between"><h3 style="margin:0">持仓明细</h3>
+      <label class="f">报表日<select id="c-period"></select></label></div>
+      <div class="tw" style="margin-top:10px"><table id="t-hold"></table></div></div>
+  </section>
+
+  <!-- 对比 -->
+  <section class="sec" id="s-compare">
+    <div class="top"><div><h1>方案对比</h1><div class="sub">Option1 / Option2 × 延期年数 × 报表日 — 对应底稿 Summary 页</div></div>
+      <div class="ctl"><label class="f">基金<select id="m-fund"></select></label><label class="f">延期年数（逗号分隔）<input type="text" id="m-ext" value="0.5,4"></label><button class="btn" id="m-run">对比</button></div></div>
+    <div class="grid g11"><div class="card"><h3>综合折扣率</h3><div id="c-cmp-rate" class="chart"></div></div>
+      <div class="card"><h3>YTD Carried Interest（折后）</h3><div id="c-cmp-ytd" class="chart"></div></div></div>
+    <div class="card" style="margin-top:16px"><div class="tw"><table id="t-cmp"></table></div></div>
+  </section>
+
+  <!-- 收盘价库 -->
+  <section class="sec" id="s-prices">
+    <div class="top"><div><h1>上市企业收盘价库</h1><div class="sub">DATA Tab 单独入库，按代码 / 日期区间检索，支持 CSV 下载</div></div>
+      <div class="ctl"><input type="text" id="p-q" placeholder="搜索代码或名称"></div></div>
+    <div class="grid g2">
+      <div class="card"><div class="ctl" style="justify-content:space-between"><h3 id="p-title" style="margin:0">选择左侧代码</h3>
+        <div class="ctl"><input type="date" id="p-start"><input type="date" id="p-end"><button class="btn ghost" id="p-go">检索</button><a class="btn ghost" id="p-csv" href="#">CSV</a></div></div>
+        <div id="c-price" class="chart" style="height:420px"></div><div id="p-stat" class="small muted"></div></div>
+      <div class="card"><h3>证券列表</h3><div class="tw" style="max-height:470px"><table id="t-sec"></table></div></div>
+    </div>
+  </section>
+
+  <!-- 复算 -->
+  <section class="sec" id="s-recalc">
+    <div class="top"><div><h1>复算报告</h1><div class="sub">平台引擎逐格重算两份 Excel 底稿，与 Excel 缓存值比对（容差 1e-9）</div></div></div>
+    <div class="grid g3" id="r-kpi"></div>
+    <div class="card" style="margin-top:16px"><h3>跨文件验证：同一份 DATA 计算 Option1 / Option2，对比 240630 底稿</h3><div class="tw"><table id="t-cross"></table></div></div>
+    <div class="grid g11" style="margin-top:16px">
+      <div class="card"><h3 id="r1-title">240630 底稿</h3><div class="tw"><table id="t-r1"></table></div></div>
+      <div class="card"><h3 id="r2-title">Cycle1 底稿</h3><div class="tw"><table id="t-r2"></table></div></div></div>
+    <div class="card" style="margin-top:16px"><h3>差异明细</h3><div id="r-mis" class="small"></div></div>
+  </section>
+
+  <!-- 导入 -->
+  <section class="sec" id="s-import">
+    <div class="top"><div><h1>数据导入</h1><div class="sub">一期手工导入；数据结构与后续 Wind 接口保持一致</div></div></div>
+    <div class="grid g11">
+      <div class="card"><h3>收盘价（DATA Tab / 长表 CSV / zip）</h3>
+        <p class="small muted">xlsx：读取指定工作表，每两列一组（Date, 收盘价），表头为代码；CSV：code,date,close。同代码同日期覆盖更新。</p>
+        <div class="ctl"><label class="f">工作表<input type="text" id="i-sheet" value="DATA"></label></div>
+        <label class="drop" style="display:block;margin-top:12px"><input type="file" id="i-px" hidden accept=".xlsx,.csv,.zip">点击选择文件</label>
+        <div id="i-px-r" class="small" style="margin-top:10px"></div></div>
+      <div class="card"><h3>上市企业模型底稿（整本）</h3>
+        <p class="small muted">导入 DATA（收盘价）、Cycle1投资（各期估值，代码 US = 指数代理）、汇总（初始到期日、ITD/YTD Carry）。</p>
+        <div class="ctl"><label class="f">基金代码<input type="text" id="i-fc" value="OPP" style="width:90px"></label><label class="f">基金名称<input type="text" id="i-fn" value="Opportunity Cycle 1"></label>
+          <label class="f">LP 份额<input type="number" id="i-lp" value="0.99" step="0.001" style="width:90px"></label><label class="f">Carry 比例<input type="number" id="i-cr" value="0.2" step="0.01" style="width:90px"></label></div>
+        <label class="drop" style="display:block;margin-top:12px"><input type="file" id="i-wb" hidden accept=".xlsx,.zip">点击选择底稿</label>
+        <div id="i-wb-r" class="small" style="margin-top:10px"></div></div>
+    </div>
+    <div class="card" style="margin-top:16px"><h3>导入记录</h3><div class="tw"><table id="t-imp"></table></div></div>
+  </section>
+
+  <!-- 口径 -->
+  <section class="sec" id="s-method">
+    <div class="top"><div><h1>计算口径</h1><div class="sub">与 Excel 底稿逐格一致的实现说明</div></div></div>
+    <div class="grid g11">
+      <div class="card"><h3>单标的折扣率</h3><div class="formula">
+        到期日 E = 初始到期日 + ROUND(延期年数×365, 0)<br>剩余天数 L = E − 报表日（日历天）<br>
+        窗口 = (报表日 − L, 报表日] 内每个交易日 t<br>r<sub>t</sub> = ln( P(t) / P(t − L) )，P(t−L) 精确匹配日期<br>
+        μ = AVERAGE(r)，SE = STDEVP(r) / √n<br>
+        Option1：FV = EXP(μ − Z×SE)<br>Option2（Claire）：FV = EXP(MIN(r))<br>D2 = 1 − FV<br>
+        D1（报表日回撤率）= (J − I) / J，J = ≤报表日最近收盘价，I = 窗口最低价<br>
+        D = MAX(D1, D2)；D2 不可算时取 D1</div></div>
+      <div class="card"><h3>基金层与 Carry</h3><div class="formula">
+        无行情持仓（代码 US）：D = MAX(D<sub>XBI</sub>, D<sub>NBI</sub>)<br>
+        估值下降 = Σ V<sub>i</sub>×D<sub>i</sub>；综合折扣率 = 估值下降 / ΣV<br>
+        Carry 减少额 = −估值下降 × LP 份额 × Carry 比例<br>
+        &nbsp;&nbsp;OPP 99%×20%，VIII 98%×20%，IX 97.458%×20% + 0.542%×10%<br>
+        ITD(折后) = ITD + Carry 减少额 + 其他调整<br>YTD(折后) = ITD(折后) − 上期 ITD(折后)<br>
+        临界折扣率（VIII+Surplus）：保持最早一期 ITD 不变倒推</div>
+        <p class="small muted">空窗口（已退市）按 Excel MIN/MAX(空)=0 口径，回撤率 = 100%。</p></div>
+    </div>
+  </section>
+  </main>
+</div>
+<div class="drawer" id="drawer"><button class="x" onclick="drawer.classList.remove('on')">×</button><div id="dr"></div></div>
+<div class="toast" id="toast"></div>
+<div id="lock" style="position:fixed;inset:0;z-index:50;display:grid;place-items:center;background:radial-gradient(1200px 600px at 10% -10%,rgba(124,92,255,.22),transparent 60%),#0b0f1a">
+  <div class="card" style="width:380px;padding:32px">
+    <div class="brand"><div class="logo"></div><div><b>折扣率模型平台</b><small>VIVO Capital · GP Carry Discount</small></div></div>
+    <p class="sub" style="margin:0 0 18px">数据已加密，请输入访问密码。解密只在你的浏览器内进行。</p>
+    <input id="lk-pw" type="password" placeholder="访问密码" style="width:100%;margin-bottom:12px" autocomplete="current-password">
+    <button class="btn" id="lk-go" style="width:100%;text-align:center;box-sizing:border-box">解锁</button>
+    <p id="lk-err" style="color:#f87171;font-size:13px;min-height:18px"></p>
+  </div>
+</div>
+<script>
+window.unlocked = new Promise(resolve => {
+  async function tryUnlock(pw, silent) {
+    const err = document.getElementById('lk-err');
+    try {
+      if (!silent) err.innerHTML = '<span class="spin"></span> 解密中…';
+      const buf = new Uint8Array(await (await fetch('data.enc', {cache: 'no-cache'})).arrayBuffer());
+      const salt = buf.slice(4, 20), iv = buf.slice(20, 32), ct = buf.slice(32);
+      const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(pw), 'PBKDF2', false, ['deriveKey']);
+      const key = await crypto.subtle.deriveKey({name: 'PBKDF2', salt, iterations: 310000, hash: 'SHA-256'}, base, {name: 'AES-GCM', length: 256}, false, ['decrypt']);
+      const gz = await crypto.subtle.decrypt({name: 'AES-GCM', iv}, key, ct);
+      const txt = await new Response(new Blob([gz]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
+      window.SITE_DATA = JSON.parse(txt);
+      sessionStorage.setItem('drp_pw', pw);
+      document.getElementById('lock').remove();
+      resolve();
+    } catch (e) { sessionStorage.removeItem('drp_pw'); if (!silent) err.textContent = '密码错误或数据损坏'; }
+  }
+  const saved = sessionStorage.getItem('drp_pw'); if (saved) tryUnlock(saved, true);
+  document.getElementById('lk-go').onclick = () => tryUnlock(document.getElementById('lk-pw').value);
+  document.getElementById('lk-pw').addEventListener('keydown', e => { if (e.key === 'Enter') tryUnlock(e.target.value); });
+});
+</script>
+<script src="static-api.js"></script><script src="app.js"></script>
+</body></html>
