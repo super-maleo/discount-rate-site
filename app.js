@@ -26,7 +26,7 @@ async function busy(btn, fn) { const t = btn.innerHTML; btn.innerHTML = '<span c
 function go(s) {
   $$('#nav button').forEach(x => x.classList.toggle('on', x.dataset.s === s));
   $$('.sec').forEach(x => x.classList.toggle('on', x.id === 's-' + s));
-  ({dash: loadDash, config: loadConfig, calc: runCalc, compare: runCompare, runs: loadRuns, prices: loadSecs, import: loadImports})[s]?.();
+  ({dash: loadDash, config: loadConfig, calc: runCalc, compare: runCompare, prices: loadSecs, log: () => loadLog()})[s]?.();
   setTimeout(() => Object.values(charts).forEach(c => c.resize()), 50);
 }
 $$('#nav button').forEach(b => b.onclick = () => go(b.dataset.s));
@@ -40,10 +40,9 @@ async function refreshFunds(keep) {
   if (!o.auth) $('#logout').style.display = 'none';
   const opts = o.funds.map(f => `<option value="${f.id}">${esc(f.code)} · ${esc(f.name)}</option>`).join('');
   $$('.fundsel').forEach(s => { const v = s.value; s.innerHTML = opts; if (keep && v && o.funds.some(f => f.id == v)) s.value = v; });
-  $('#r-fund').innerHTML = '<option value="">全部</option>' + opts;
   return o;
 }
-async function init() { const o = await refreshFunds(); renderImports(o.imports); loadDash(); }
+async function init() { await refreshFunds(); loadDash(); }
 
 // ---------------- 总览 ----------------
 $('#d-fund').onchange = loadDash; $('#d-ext').onchange = loadDash;
@@ -134,6 +133,7 @@ $('#g-addpe').onclick = () => {
 };
 async function loadPortfolio() {
   const pe = $('#g-period').value;
+  $('#g-tpl').href = `/api/templates/portfolio.xlsx?fund_id=${S.cfg.id}${pe ? '&period_end=' + pe : ''}`;
   if (!pe) { renderHold([]); return; }
   const hs = await api(`/api/funds/${S.cfg.id}/holdings?period_end=${pe}`);
   const c = S.cfg.carry_inputs[pe] || {};
@@ -185,6 +185,27 @@ $('#g-fetch').onclick = () => busy($('#g-fetch'), async () => {
 });
 $('#g-calc').onclick = () => { $('#c-fund').value = S.cfg.id; $('#c-ext').value = S.cfg.default_ext_years ?? 0.5; go('calc'); };
 
+$('#g-up').onchange = async e => {
+  const f = e.target.files[0]; if (!f || !S.cfg) return; e.target.value = '';
+  const fd = new FormData(); fd.append('file', f);
+  try { const r = await api(`/api/funds/${S.cfg.id}/portfolio/upload`, {method: 'POST', body: fd});
+    toast(`已导入 ${r.period_end} 的 Portfolio：${r.holdings} 项持仓`, 5000);
+    await loadConfig(S.cfg.id); $('#g-period').value = r.period_end; loadPortfolio(); }
+  catch (er) { toast('上传失败：' + esc(er.message), 8000); }
+};
+$('#g-wb').onchange = async e => {
+  const f = e.target.files[0]; if (!f) return; e.target.value = '';
+  const code = (S.cfg?.code || $('#g-code').value || '').trim().toUpperCase();
+  if (!code) return toast('请先选择产品，或在新建产品里填好产品代码和名称');
+  if (!confirm(`把底稿「${f.name}」导入到产品 ${code}？将更新收盘价、各报表日持仓和 Carry 数据。`)) return;
+  const fd = new FormData(); fd.append('file', f); fd.append('fund_code', code); fd.append('fund_name', S.cfg?.name || $('#g-name').value || code);
+  const tiers = readTiers(); if (tiers[0]) { fd.append('lp_share', tiers[0][0]); fd.append('carry_rate', tiers[0][1]); }
+  toast('<span class="spin"></span> 解析底稿中…', 120000);
+  try { const r = await api('/api/import/fund-workbook', {method: 'POST', body: fd});
+    toast(`导入完成：报表日 ${r.periods.join('、')}，持仓 ${r.holdings} 条` + (r.prices ? `，收盘价 ${num(r.prices.rows)} 条` : ''), 6000); loadConfig(r.fund_id); }
+  catch (er) { toast('导入失败：' + esc(er.message), 8000); }
+};
+
 // ---------------- 情景计算 ----------------
 $('#c-run').onclick = runCalc; $('#c-period').onchange = renderCalcHold;
 async function runCalc() {
@@ -193,7 +214,7 @@ async function runCalc() {
   const r = await busy($('#c-run'), () => api('/api/run', {method: 'POST', json: {
     fund_id: f.id, ext_years: +$('#c-ext').value, method: $('#c-method').value, confidence: +$('#c-conf').value, keep_se_in_min: $('#c-se').value ? true : null}}));
   if (!r) return;
-  S.last = r; $('#c-runid').textContent = r.run_id ? `记录 #${r.run_id}` : '';
+  S.last = r;
   const ps = r.periods;
   $('#t-periods').innerHTML = `<tr><th>报表日</th><th>到期日</th><th class="n">L</th><th class="n">总估值</th><th class="n">估值下降</th><th class="n">综合折扣率</th><th class="n">ITD Carry</th><th class="n">Carry 减少</th><th class="n">ITD（折后）</th><th class="n">YTD（折后）</th><th>Hurdle</th></tr>` +
     ps.map(p => `<tr><td>${p.period_end}</td><td>${p.maturity}</td><td class="n">${p.L}</td><td class="n">${num(p.total_fmv)}</td><td class="n">${num(p.decrease)}</td>
@@ -235,8 +256,8 @@ async function detail(code, report, maturity) {
 }
 
 // ---------------- 方法对比 ----------------
-// 颜色区分方法（Option1 紫 / Option2 青），深浅与线型区分延期年数；改任何参数自动重算
-const MCOL = {option1: ['#5b5bf6', '#8b5cf6', '#3730a3', '#a5b4fc', '#c026d3'], option2: ['#0ea5e9', '#10b981', '#0369a1', '#7dd3fc', '#14b8a6']};
+// 颜色区分方法（Option1 蓝 / Option2 橙），深浅与线型区分延期年数；改任何参数自动重算
+const MCOL = {option1: ['#2563eb', '#60a5fa', '#1e3a8a', '#93c5fd', '#3b82f6'], option2: ['#ea580c', '#fb923c', '#b91c1c', '#fdba74', '#f43f5e']};
 const DASH = ['solid', 'dashed', 'dotted', [8, 4, 2, 4], [2, 2]];
 let cmpTimer;
 function cmpChanged() { clearTimeout(cmpTimer); cmpTimer = setTimeout(runCompare, 150); }
@@ -276,7 +297,7 @@ function renderCompare() {
     series: sc.map(s => ({name: name(s), type: 'bar', barMaxWidth: 22, data: xs.map(p => s.periods[p]?.ytd_after ?? null), itemStyle: {color: col(s), borderRadius: [4, 4, 0, 0]}}))}, true);
   // 明细：按报表日分组，每个延期一行；两种方法都选时 Option1 / Option2 并排 + 差
   const both = ms.length === 2, span = both ? 3 : 1;
-  const sub = both ? '<th class="n">Option1</th><th class="n">Option2</th><th class="n">差</th>' : `<th class="n">${METHOD[ms[0]]}</th>`;
+  const sub = both ? `<th class="n o1">Option1</th><th class="n o2">Option2</th><th class="n">差</th>` : `<th class="n">${METHOD[ms[0]]}</th>`;
   let h = `<tr><th rowspan="2">报表日</th><th rowspan="2">延期</th><th rowspan="2">到期日</th>` +
     ['综合折扣率', '估值下降', 'ITD Carry（折后）', 'YTD Carry（折后）'].map(t => `<th class="grp" colspan="${span}">${t}</th>`).join('') + `</tr><tr>${sub.repeat(4)}</tr>`;
   X.periods.forEach((pe, gi) => exts.forEach((e, i) => {
@@ -284,34 +305,12 @@ function renderCompare() {
     const cell = (f, fmt, isPct) => {
       if (!both) return `<td class="n">${fmt(any?.[f])}</td>`;
       const d = a?.[f] == null || b?.[f] == null ? null : b[f] - a[f];
-      return `<td class="n">${fmt(a?.[f])}</td><td class="n">${fmt(b?.[f])}</td><td class="n diff">${d == null ? '—' : isPct ? sg(d) + (d * 100).toFixed(2) + 'pp' : sg(d) + num(d)}</td>`;
+      return `<td class="n o1">${fmt(a?.[f])}</td><td class="n o2">${fmt(b?.[f])}</td><td class="n diff">${d == null ? '—' : isPct ? sg(d) + (d * 100).toFixed(2) + 'pp' : sg(d) + num(d)}</td>`;
     };
     h += `<tr class="${i === 0 ? 'gs' : ''} ${gi % 2 ? 'alt' : ''}">${i === 0 ? `<td rowspan="${exts.length}"><b>${pe}</b></td>` : ''}<td>${e} 年</td><td>${any?.maturity || '—'}</td>` +
       cell('discount_rate', v => v == null ? '—' : `<b>${pct(v)}</b>`, true) + cell('decrease', num) + cell('itd_after', num) + cell('ytd_after', num) + '</tr>';
   }));
   $('#t-cmp').innerHTML = h;
-}
-
-// ---------------- 计算记录 ----------------
-$('#r-fund').onchange = loadRuns;
-async function loadRuns() {
-  const xs = await api('/api/calc-runs' + ($('#r-fund').value ? '?fund_id=' + $('#r-fund').value : ''));
-  $('#t-runs').innerHTML = '<tr><th>#</th><th>时间（UTC）</th><th>产品</th><th>方法</th><th class="n">延期</th><th class="n">置信度</th><th class="n">数据版本</th><th>最新报表日</th><th class="n">综合折扣率</th><th class="n">标的记录</th><th>操作人</th><th></th></tr>' +
-    xs.map(r => `<tr><td>${r.id}</td><td>${r.created_at.replace('T', ' ')}</td><td>${esc(r.fund_code)}</td><td>${METHOD[r.method] || r.method}${r.keep_se_in_min ? ' +SE' : ''}</td><td class="n">${r.ext_years}</td><td class="n">${pct(r.confidence, 0)}</td>
-      <td class="n">${r.data_version}</td><td>${r.latest_period || '—'}</td><td class="n">${pct(r.latest_rate)}</td><td class="n">${r.n_sec}</td><td>${esc(r.actor)}</td><td><a href="#" onclick="openRun(${r.id});return false">查看 ›</a></td></tr>`).join('');
-}
-async function openRun(id) {
-  const r = await api(`/api/calc-runs/${id}`);
-  const pes = r.periods.map(p => p.period_end);
-  $('#dr').innerHTML = `<h1>计算记录 #${r.id}</h1><div class="sub">${esc(r.fund_code)} · ${METHOD[r.method]} · 延期 ${r.ext_years} 年 · 置信度 ${pct(r.confidence, 0)} · ${r.created_at.replace('T', ' ')} UTC</div>
-    <div class="card" style="margin-top:16px"><h3>基金结果</h3><div class="tw"><table><tr><th>报表日</th><th>到期日</th><th class="n">L</th><th class="n">总估值</th><th class="n">估值下降</th><th class="n">综合折扣率</th><th class="n">ITD（折后）</th><th class="n">YTD（折后）</th></tr>
-    ${r.periods.map(p => `<tr><td>${p.period_end}</td><td>${p.maturity}</td><td class="n">${p.l_days}</td><td class="n">${num(p.total_fmv)}</td><td class="n">${num(p.decrease)}</td><td class="n"><b>${pct(p.discount_rate)}</b></td><td class="n">${num(p.itd_after)}</td><td class="n">${num(p.ytd_after)}</td></tr>`).join('')}</table></div></div>
-    <div class="card" style="margin-top:14px"><div class="hd"><h3>中间计算过程</h3><select id="dr-pe">${pes.map(p => `<option>${p}</option>`).join('')}</select></div><div class="tw"><table id="dr-sec"></table></div></div>`;
-  const draw = () => { const pe = $('#dr-pe').value;
-    $('#dr-sec').innerHTML = '<tr><th>代码</th><th class="n">n</th><th class="n">μ</th><th class="n">min r</th><th class="n">σ</th><th class="n">SE</th><th class="n">FV</th><th class="n">最高</th><th class="n">最低</th><th class="n">收盘</th><th class="n">D1</th><th class="n">D2</th><th class="n">D</th></tr>' +
-      r.securities.filter(s => s.period_end === pe).map(s => `<tr title="${esc(s.warnings || '')}"><td><b>${esc(s.code)}</b></td><td class="n">${s.n}</td><td class="n">${f4(s.mean_r)}</td><td class="n">${f4(s.min_r)}</td><td class="n">${f4(s.sd)}</td><td class="n">${f4(s.se)}</td><td class="n">${f4(s.fv)}</td>
-        <td class="n">${num(s.high, 2)}</td><td class="n">${num(s.low, 2)}</td><td class="n">${num(s.close, 2)}</td><td class="n">${pct(s.d1)}</td><td class="n">${pct(s.d2)}</td><td class="n"><b>${pct(s.discount)}</b></td></tr>`).join(''); };
-  $('#dr-pe').onchange = draw; draw(); $('#drawer').classList.add('on');
 }
 
 // ---------------- 收盘价库 ----------------
@@ -323,7 +322,7 @@ async function loadSecs() {
   if (xs.length && !S.px) showPx(xs.find(s => s.n)?.code || xs[0].code);
 }
 $('#p-go').onclick = () => S.px && showPx(S.px);
-({}).onclick = () => S.px && busy($('#p-fetch'), async () => {
+$('#p-fetch').onclick = () => S.px && busy($('#p-fetch'), async () => {
   const r = await api('/api/prices/fetch', {method: 'POST', json: {codes: [S.px]}});
   toast(r.items[0].error ? esc(r.items[0].error) : `${esc(S.px)}：${num(r.rows)} 条`); showPx(S.px); loadSecs();
 });
@@ -331,6 +330,7 @@ async function showPx(code) {
   S.px = code; $('#p-title').textContent = code;
   const q = new URLSearchParams(); if ($('#p-start').value) q.set('start', $('#p-start').value); if ($('#p-end').value) q.set('end', $('#p-end').value);
   $('#p-csv').onclick = e => { e.preventDefault(); window.downloadCsv(code, $('#p-start').value, $('#p-end').value); };
+  $('#p-tpl').href = `/api/templates/prices.xlsx?codes=${encodeURIComponent(code)}&${q}`;
   let d; try { d = await api(`/api/prices/${encodeURIComponent(code)}?${q}`); } catch { d = {count: 0, data: []}; }
   const v = d.data.map(x => x[1]);
   $('#p-stat').textContent = d.count ? `${d.count} 条 · ${d.data[0][0]} → ${d.data.at(-1)[0]} · 最高 ${num(Math.max(...v), 2)} · 最低 ${num(Math.min(...v), 2)}` : '无数据';
@@ -338,35 +338,100 @@ async function showPx(code) {
     dataZoom: [{type: 'inside', start: 80, end: 100}, {type: 'slider', start: 80, end: 100, height: 22, bottom: 16, borderColor: 'transparent', textStyle: {color: C.tx2}}],
     series: [{type: 'line', showSymbol: false, data: v, lineStyle: {color: C.ac2, width: 1.6},
       areaStyle: {color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [{offset: 0, color: 'rgba(14,165,233,.30)'}, {offset: 1, color: 'rgba(14,165,233,0)'}])}}]}, true);
+  S.edit = {code, rows: d.data.slice(-60).reverse().map(([t, c]) => ({d: t, c, o: c})), del: new Set()};
+  renderEdit();
 }
+// 在线编辑：默认显示当前区间最近 60 个交易日；新增/修改/删除后统一保存
+function renderEdit() {
+  const E = S.edit; if (!E) return;
+  $('#e-code').textContent = E.code;
+  $('#t-edit').innerHTML = '<tr><th>日期</th><th class="n">收盘价</th><th class="n">原值</th><th></th></tr>' + E.rows.map((r, i) => {
+    const del = E.del.has(r.d), chg = r.o == null || r.c !== r.o;
+    return `<tr class="${del ? 'del' : chg ? 'chg' : ''}"><td>${r.d}${r.o == null ? ' <span class="pill ok">新增</span>' : ''}</td>
+      <td class="n"><input type="number" step="0.0001" value="${r.c}" data-i="${i}" style="width:140px;text-align:right" ${del ? 'disabled' : ''}></td>
+      <td class="n muted">${r.o == null ? '—' : num(r.o, 4)}</td><td><a href="#" data-x="${i}">${del ? '撤销' : '删除'}</a></td></tr>`;
+  }).join('');
+  $$('#t-edit input').forEach(inp => inp.onchange = () => { E.rows[+inp.dataset.i].c = +inp.value; renderEdit(); });
+  $$('#t-edit a[data-x]').forEach(a => a.onclick = e => { e.preventDefault(); const r = E.rows[+a.dataset.x];
+    if (r.o == null) E.rows.splice(+a.dataset.x, 1); else E.del.has(r.d) ? E.del.delete(r.d) : E.del.add(r.d); renderEdit(); });
+  const n = E.rows.filter(r => !E.del.has(r.d) && (r.o == null || r.c !== r.o)).length + E.del.size;
+  $('#e-dirty').textContent = n ? `${n} 处未保存` : '';
+  $('#e-note').textContent = `最近 ${E.rows.length} 个交易日`;
+}
+$('#e-add').onclick = () => {
+  const E = S.edit, d = $('#e-date').value, c = +$('#e-close').value;
+  if (!E) return toast('请先在右侧选择代码');
+  if (!d || !(c > 0)) return toast('请填写日期和大于 0 的收盘价');
+  const r = E.rows.find(x => x.d === d);
+  if (r) { r.c = c; E.del.delete(d); } else { E.rows.push({d, c, o: null}); E.rows.sort((a, b) => b.d.localeCompare(a.d)); }
+  $('#e-close').value = ''; renderEdit();
+};
+$('#e-save').onclick = () => S.edit && busy($('#e-save'), async () => {
+  const E = S.edit, upsert = E.rows.filter(r => !E.del.has(r.d) && (r.o == null || r.c !== r.o)).map(r => [r.d, r.c]);
+  if (upsert.some(([, c]) => !(c > 0))) throw new Error('收盘价必须大于 0');
+  if (!upsert.length && !E.del.size) return toast('没有需要保存的修改');
+  if (E.del.size && !confirm(`确认删除 ${E.del.size} 条收盘价？`)) return;
+  const r = await api(`/api/prices/${encodeURIComponent(E.code)}`, {method: 'PUT', json: {upsert, delete: [...E.del]}});
+  toast(`已保存：修改/新增 ${r.upsert} 条，删除 ${r.delete} 条`); showPx(E.code); loadSecs();
+});
+$('#p-up').onchange = async e => {
+  const f = e.target.files[0]; if (!f) return; e.target.value = '';
+  const fd = new FormData(); fd.append('file', f);
+  toast('<span class="spin"></span> 上传中…', 60000);
+  try { const r = await api('/api/import/prices', {method: 'POST', body: fd});
+    toast(`已导入 ${r.securities} 个代码、${num(r.rows)} 条收盘价` + (r.skipped ? `，跳过 ${r.skipped} 行无效数据` : ''), 6000);
+    loadSecs(); if (S.px) showPx(r.codes?.includes(S.px) ? S.px : (r.codes?.[0] || S.px)); refreshFunds(true); }
+  catch (er) { toast('上传失败：' + esc(er.message), 8000); }
+};
 async function loadJobs() {
   const js = await api('/api/fetch-jobs');
   const st = {ok: ['ok', '成功'], partial: ['D1', '部分成功'], failed: ['bad', '失败'], running: ['', '进行中']};
-  $('#t-jobs').innerHTML = '<tr><th>#</th><th>开始（UTC）</th><th>来源</th><th class="n">代码</th><th class="n">新增/更新</th><th>状态</th><th>失败</th></tr>' +
-    js.map(j => `<tr><td>${j.id}</td><td>${(j.started_at || '').replace('T', ' ')}</td><td>${esc(j.provider)}</td><td class="n">${j.ok ?? '—'}/${j.requested}</td><td class="n">${num(j.rows)}</td>
+  $('#t-jobs').innerHTML = '<tr><th>开始（UTC）</th><th class="n">代码</th><th class="n">新增/更新</th><th>状态</th><th>失败</th></tr>' +
+    js.map(j => `<tr><td>${(j.started_at || '').replace('T', ' ')}</td><td class="n">${j.ok ?? '—'}/${j.requested}</td><td class="n">${num(j.rows)}</td>
       <td><span class="pill ${st[j.status]?.[0] || ''}">${st[j.status]?.[1] || esc(j.status)}</span></td><td class="small">${j.detail.filter(i => i.error).map(i => esc(i.code)).join('、')}</td></tr>`).join('');
 }
-
-// ---------------- 导入 ----------------
 function renderImports(xs) {
-  $('#t-imp').innerHTML = `<tr><th>#</th><th>来源</th><th>工作表</th><th>时间（UTC）</th><th class="n">代码</th><th class="n">收盘价</th><th class="n">跳过</th></tr>` +
-    (xs || []).map(i => `<tr><td>${i.id}</td><td class="small">${esc((i.file_name || '').split('/').pop())}</td><td>${esc(i.sheet)}</td><td>${(i.imported_at || '').replace('T', ' ')}</td><td class="n">${i.securities}</td><td class="n">${num(i.rows)}</td><td class="n">${num(i.skipped)}</td></tr>`).join('');
+  $('#t-imp').innerHTML = `<tr><th>时间（UTC）</th><th>来源</th><th class="n">代码</th><th class="n">收盘价</th><th class="n">跳过</th></tr>` +
+    (xs || []).map(i => `<tr><td>${(i.imported_at || '').replace('T', ' ')}</td><td class="small">${esc((i.file_name || '').split('/').pop())}</td><td class="n">${i.securities}</td><td class="n">${num(i.rows)}</td><td class="n">${num(i.skipped)}</td></tr>`).join('');
 }
 async function loadImports() { renderImports((await api('/api/overview')).imports); }
-$('#i-px').onchange = async e => {
-  const f = e.target.files[0]; if (!f) return; const fd = new FormData(); fd.append('file', f); fd.append('sheet', $('#i-sheet').value);
-  $('#i-px-r').innerHTML = '<span class="spin"></span>';
-  try { const r = await api('/api/import/prices', {method: 'POST', body: fd}); $('#i-px-r').innerHTML = `<span class="pill ok">完成</span> ${r.securities} 个代码，${num(r.rows)} 条，跳过 ${r.skipped}`; loadImports(); refreshFunds(true); }
-  catch (er) { $('#i-px-r').innerHTML = `<span class="pill bad">失败</span> ${esc(er.message)}`; }
-  e.target.value = '';
-};
-$('#i-wb').onchange = async e => {
-  const f = e.target.files[0]; if (!f) return; const fd = new FormData(); fd.append('file', f);
-  fd.append('fund_code', $('#i-fc').value); fd.append('fund_name', $('#i-fn').value); fd.append('lp_share', $('#i-lp').value); fd.append('carry_rate', $('#i-cr').value);
-  $('#i-wb-r').innerHTML = '<span class="spin"></span>';
-  try { const r = await api('/api/import/fund-workbook', {method: 'POST', body: fd}); $('#i-wb-r').innerHTML = `<span class="pill ok">完成</span> 报表日 ${r.periods.join('、')}；持仓 ${r.holdings} 条`; init(); }
-  catch (er) { $('#i-wb-r').innerHTML = `<span class="pill bad">失败</span> ${esc(er.message)}`; }
-  e.target.value = '';
-};
+
+// ---------------- 操作日志 ----------------
+const LOGN = 100;
+['#l-action', '#l-actor', '#l-start', '#l-end'].forEach(s => $(s).addEventListener('change', () => loadLog()));
+let logT; $('#l-q').oninput = () => { clearTimeout(logT); logT = setTimeout(() => loadLog(), 300); };
+$('#l-more').onclick = () => loadLog(true);
+function logText(r) {
+  const d = r.detail || {}, f = v => esc(String(v ?? ''));
+  switch (r.action) {
+    case 'login': return '登录系统';
+    case 'fund_create': case 'fund_update': case 'fund_delete': return `产品 ${f(d.code || d.id)}`;
+    case 'portfolio_save': return `${f(d.fund)} · ${f(d.period_end)} · ${f(d.n)} 项持仓${d.total_fmv != null ? '，合计 ' + num(d.total_fmv) : ''}${d.source ? ' · 来源：' + f(d.source) : ''}`;
+    case 'portfolio_delete': return `产品 #${f(d.fund_id)} · ${f(d.period_end)}`;
+    case 'import_prices': return `${f(d.file)} · ${f(d.securities)} 个代码，${num(d.rows)} 条${d.skipped ? '，跳过 ' + d.skipped : ''}`;
+    case 'import_fund_workbook': return `${f(d.file)} · 产品 ${f(d.fund)} · 报表日 ${(d.periods || []).map(f).join('、')}`;
+    case 'fetch_prices': return `${d.status === 'ok' ? '成功' : d.status === 'partial' ? '部分成功' : '失败'} · ${num(d.rows)} 条`;
+    case 'edit_prices': return `${f(d.code)} · 修改/新增 ${f(d.upsert)} 条，删除 ${f(d.delete)} 条`;
+    case 'calc': return `计算 #${f(d.run_id)} · ${f((d.key || '').split('|').slice(1, 3).join(' · '))}`;
+    default: return f(typeof d === 'string' ? d : JSON.stringify(d));
+  }
+}
+async function loadLog(more) {
+  S.log = more ? S.log : [];
+  const q = new URLSearchParams({limit: LOGN, offset: S.log.length});
+  [['action', '#l-action'], ['actor', '#l-actor'], ['start', '#l-start'], ['end', '#l-end'], ['q', '#l-q']].forEach(([k, s]) => $(s).value && q.set(k, $(s).value));
+  const r = await api('/api/audit-log?' + q);
+  if (!more) {
+    const a = $('#l-action').value, u = $('#l-actor').value;
+    $('#l-action').innerHTML = '<option value="">全部</option>' + Object.entries(r.actions).map(([k, v]) => `<option value="${k}">${v}</option>`).join(''); $('#l-action').value = a;
+    $('#l-actor').innerHTML = '<option value="">全部</option>' + r.actors.map(x => `<option>${esc(x)}</option>`).join(''); $('#l-actor').value = u;
+  }
+  S.log = S.log.concat(r.rows);
+  const tone = {login: '', calc: 'px', fetch_prices: 'ok', import_prices: 'ok', import_fund_workbook: 'ok', edit_prices: 'D1', portfolio_save: 'D2', fund_create: 'D2', fund_update: 'D2', fund_delete: 'bad', portfolio_delete: 'bad'};
+  $('#t-log').innerHTML = '<tr><th>时间（UTC）</th><th>操作人</th><th>操作</th><th>内容</th></tr>' +
+    S.log.map(x => `<tr><td>${x.at.replace('T', ' ')}</td><td>${esc(x.actor || '')}</td><td><span class="pill ${tone[x.action] ?? ''}">${esc(x.label)}</span></td><td class="small" style="white-space:normal">${logText(x)}</td></tr>`).join('');
+  $('#l-count').textContent = `共 ${r.total} 条，已显示 ${S.log.length} 条`;
+  $('#l-more').hidden = S.log.length >= r.total;
+}
 
 window.unlocked.then(init).catch(e => toast('加载失败：' + esc(e.message)));

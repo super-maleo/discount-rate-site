@@ -3,16 +3,18 @@
 <title>折扣率模型平台 · VIVO Capital</title>
 <link rel="stylesheet" href="style.css">
 <script src="echarts.min.js"></script><script src="engine.js"></script>
-</head><body>
+<style>.srv{display:none!important}</style></head><body>
 <div class="app">
   <aside class="side">
     <div class="brand"><div class="logo"></div><div><b>折扣率模型平台</b><small>VIVO Capital</small></div></div>
     <nav class="nav" id="nav">
       <button data-s="dash" class="on"><span class="ic">◎</span>总览</button>
-            <button data-s="calc"><span class="ic">∑</span>情景计算</button>
+      <button data-s="config" class="srv"><span class="ic">⚙</span>产品配置</button>
+      <button data-s="calc"><span class="ic">∑</span>情景计算</button>
       <button data-s="compare"><span class="ic">⇄</span>方法对比</button>
-            <button data-s="prices"><span class="ic">↗</span>收盘价库</button>
-          </nav>
+      <button data-s="prices"><span class="ic">↗</span>收盘价库</button>
+      <button data-s="log" class="srv"><span class="ic">≡</span>操作日志</button>
+    </nav>
     <div class="foot"><span id="dbinfo">—</span><br><a href="#" id="logout">退出登录</a></div>
   </aside>
   <main class="main">
@@ -38,7 +40,7 @@
 
   <!-- 产品配置 -->
   <section class="sec" id="s-config">
-    <div class="top"><h1>产品配置</h1><div class="ctl"><button class="btn" id="g-new">＋ 新建产品</button></div></div>
+    <div class="top"><h1>产品配置</h1><div class="ctl"><label class="btn ghost" id="g-wb-l">导入整本底稿<input type="file" id="g-wb" hidden accept=".xlsx,.zip"></label><button class="btn" id="g-new">＋ 新建产品</button></div></div>
     <div class="cfg">
       <div class="card list"><h3>产品</h3><div id="g-list"></div></div>
       <div>
@@ -71,7 +73,8 @@
           </div>
           <div class="tw" style="margin-top:12px"><table class="edit" id="g-hold"></table></div>
           <div class="ctl" style="margin-top:10px;justify-content:space-between">
-            <div class="ctl"><button class="btn ghost sm" id="g-row">＋ 持仓</button><button class="btn ghost sm" id="g-paste">从 Excel 粘贴</button></div>
+            <div class="ctl"><button class="btn ghost sm" id="g-row">＋ 持仓</button><button class="btn ghost sm" id="g-paste">从 Excel 粘贴</button>
+              <a class="btn ghost sm" id="g-tpl" href="#">下载 Excel 模板</a><label class="btn ghost sm">上传 Excel<input type="file" id="g-up" hidden accept=".xlsx"></label></div>
             <div class="ctl"><span id="g-sum" class="muted small"></span><button class="btn ghost danger" id="g-delpe">删除该报表日</button><button class="btn" id="g-savepf">保存 Portfolio</button></div>
           </div>
           <div id="g-paste-box" hidden style="margin-top:10px"><textarea id="g-paste-t" rows="6" placeholder="公司&#9;代码&#9;估值"></textarea>
@@ -128,38 +131,36 @@
     <div class="card" style="margin-top:16px"><h3>明细</h3><div class="tw"><table id="t-cmp" class="cmp"></table></div></div>
   </section>
 
-  <!-- 计算记录 -->
-  <section class="sec" id="s-runs">
-    <div class="top"><h1>计算记录</h1><div class="ctl"><label class="f">产品<select id="r-fund"><option value="">全部</option></select></label></div></div>
-    <div class="card"><div class="tw" style="max-height:none"><table id="t-runs"></table></div></div>
-  </section>
-
   <!-- 收盘价库 -->
   <section class="sec" id="s-prices">
-    <div class="top"><h1>收盘价库</h1><div class="ctl"><input type="text" id="p-q" placeholder="代码 / 名称"></div></div>
+    <div class="top"><h1>收盘价库</h1><div class="ctl"><input type="text" id="p-q" placeholder="代码 / 名称">
+      <a class="btn ghost srv" id="p-tpl" href="#">下载 Excel 模板</a><label class="btn ghost srv">上传收盘价<input type="file" id="p-up" hidden accept=".xlsx,.csv,.zip"></label></div></div>
     <div class="grid g2">
       <div class="card"><div class="hd"><h3 id="p-title" style="margin:0">—</h3>
-        <div class="ctl"><input type="date" id="p-start"><input type="date" id="p-end"><button class="btn ghost" id="p-go">检索</button><a class="btn ghost" id="p-csv" href="#">CSV</a></div></div>
+        <div class="ctl"><input type="date" id="p-start"><input type="date" id="p-end"><button class="btn ghost" id="p-go">检索</button><a class="btn ghost" id="p-csv" href="#">CSV</a><button class="btn ghost srv" id="p-fetch">抓取</button></div></div>
         <div id="c-price" class="chart" style="height:420px"></div><div id="p-stat" class="small muted"></div></div>
       <div class="card"><h3>证券</h3><div class="tw" style="max-height:470px"><table id="t-sec"></table></div></div>
     </div>
-      </section>
-
-  <!-- 导入 -->
-  <section class="sec" id="s-import">
-    <div class="top"><h1>数据导入</h1></div>
-    <div class="grid g11">
-      <div class="card"><h3>收盘价（xlsx / csv / zip）</h3>
-        <div class="ctl"><label class="f">工作表<input type="text" id="i-sheet" value="DATA"></label></div>
-        <label class="drop" style="display:block;margin-top:12px"><input type="file" id="i-px" hidden accept=".xlsx,.csv,.zip">选择文件</label>
-        <div id="i-px-r" class="small" style="margin-top:10px"></div></div>
-      <div class="card"><h3>上市企业模型底稿</h3>
-        <div class="ctl"><label class="f">产品代码<input type="text" id="i-fc" value="OPP" style="width:90px"></label><label class="f">产品名称<input type="text" id="i-fn" value="Opportunity Cycle 1"></label>
-          <label class="f">LP 份额<input type="number" id="i-lp" value="0.99" step="0.001" style="width:90px"></label><label class="f">Carry 比例<input type="number" id="i-cr" value="0.2" step="0.01" style="width:90px"></label></div>
-        <label class="drop" style="display:block;margin-top:12px"><input type="file" id="i-wb" hidden accept=".xlsx,.zip">选择底稿</label>
-        <div id="i-wb-r" class="small" style="margin-top:10px"></div></div>
+    <div class="card srv" style="margin-top:16px"><div class="hd"><h3>编辑收盘价 · <span id="e-code">—</span></h3>
+      <div class="ctl"><input type="date" id="e-date"><input type="number" id="e-close" step="0.0001" placeholder="收盘价" style="width:130px">
+        <button class="btn ghost sm" id="e-add">＋ 新增/修改</button><span id="e-dirty" class="muted small"></span><button class="btn sm" id="e-save">保存修改</button></div></div>
+      <div class="tw" style="max-height:360px"><table id="t-edit" class="edit"></table></div>
+      <div class="small muted" style="margin-top:8px" id="e-note"></div></div>
+    <div class="grid g11 srv" style="margin-top:16px">
+      <div class="card"><h3>抓取任务</h3><div class="tw"><table id="t-jobs"></table></div></div>
+      <div class="card"><h3>导入记录</h3><div class="tw"><table id="t-imp"></table></div></div>
     </div>
-    <div class="card" style="margin-top:16px"><h3>导入记录</h3><div class="tw"><table id="t-imp"></table></div></div>
+  </section>
+
+  <!-- 操作日志 -->
+  <section class="sec" id="s-log">
+    <div class="top"><h1>操作日志</h1>
+      <div class="ctl"><label class="f">操作<select id="l-action"><option value="">全部</option></select></label>
+        <label class="f">操作人<select id="l-actor"><option value="">全部</option></select></label>
+        <label class="f">起<input type="date" id="l-start"></label><label class="f">止<input type="date" id="l-end"></label>
+        <label class="f">关键字<input type="text" id="l-q" placeholder="代码 / 文件名" style="width:150px"></label></div></div>
+    <div class="card"><div class="tw" style="max-height:none"><table id="t-log"></table></div>
+      <div class="ctl" style="justify-content:space-between;margin-top:10px"><span id="l-count" class="muted small"></span><button class="btn ghost sm" id="l-more">加载更多</button></div></div>
   </section>
   </main>
 </div>

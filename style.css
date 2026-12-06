@@ -101,8 +101,8 @@ textarea{width:100%;background:#fff;border:1px solid var(--card-b);color:var(--t
 .checks span::before{content:"";width:14px;height:14px;border-radius:4px;border:1.5px solid #c3c8d6;box-sizing:border-box;background:#fff}
 .checks label:hover span{border-color:#b9bff5;color:var(--tx)}
 .checks input:checked+span{background:#efeeff;border-color:var(--ac);color:#3730a3;font-weight:600}
-#m-methods label:nth-child(2) input:checked+span{background:#e0f4fd;border-color:var(--ac2);color:#075985}
-#m-methods label:nth-child(2) input:checked+span::before{background-color:var(--ac2);border-color:var(--ac2)}
+#m-methods label:nth-child(2) input:checked+span{background:#fff1e6;border-color:#ea580c;color:#9a3412}
+#m-methods label:nth-child(2) input:checked+span::before{background-color:#ea580c;border-color:#ea580c}
 .checks input:checked+span::before{background:var(--ac) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 8.5l3 3 6-7' stroke='white' stroke-width='2.2' fill='none'/%3E%3C/svg%3E") center/12px no-repeat;border-color:var(--ac)}
 .checks input:focus-visible+span{outline:2px solid var(--ac2)}
 .kpi .kv{display:flex;gap:26px;margin-top:6px}.kpi .kv small{display:block;font-size:11px;color:var(--tx3)}.kpi .kv b{font-size:26px;font-variant-numeric:tabular-nums}
@@ -124,3 +124,11 @@ table.matrix td.diff,table.cmp td.diff{color:#0369a1;font-weight:600}
 .spin{display:inline-block;width:14px;height:14px;border:2px solid rgba(91,91,246,.2);border-top-color:var(--ac);border-radius:50%;animation:sp 1s linear infinite;vertical-align:-2px}
 .btn .spin{border-color:rgba(255,255,255,.35);border-top-color:#fff}
 @keyframes sp{to{transform:rotate(360deg)}}
+
+#m-methods label:nth-child(1) input:checked+span{background:#e8efff;border-color:#2563eb;color:#1e3a8a}
+#m-methods label:nth-child(1) input:checked+span::before{background-color:#2563eb;border-color:#2563eb}
+#t-edit tr.chg td{background:#fff7ed}
+#t-edit tr.del td{background:#fef2f2;color:#9ca3af;text-decoration:line-through}
+#t-cmp td.o1{background:#f3f7ff}#t-cmp td.o2{background:#fff6ee}#t-cmp th.o1{color:#1d4ed8;background:#e8efff}#t-cmp th.o2{color:#c2410c;background:#ffeddc}
+#m-kpi>.kpi::before{background:linear-gradient(90deg,#2563eb 0 50%,#ea580c 50% 100%)!important}
+[hidden]{display:none!important}
